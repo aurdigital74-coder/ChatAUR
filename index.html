@@ -8,23 +8,95 @@
     <meta name="theme-color" content="#ffffff">
     <meta name="description" content="ChatAUR is your intelligent AI assistant for conversations, image creation, coding, writing, document understanding and creativity.">
     <meta name="application-name" content="ChatAUR">
+
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="ChatAUR">
 
+    <meta name="color-scheme" content="light dark">
+
     <title>ChatAUR — Your AI Workspace</title>
 
-    <link rel="icon" type="image/png" href="assets/icon-192.png">
+    <!-- PWA ICONS -->
+    <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="assets/icon-512.png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+
+    <!-- MANIFEST -->
     <link rel="manifest" href="manifest.json">
 
+    <!-- FONTS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
+    <!-- STYLESHEET -->
     <link rel="stylesheet" href="style.css">
 
+    <!-- THEME LOGO VISIBILITY -->
+    <style>
+        .theme-logo {
+            display: block;
+            object-fit: contain;
+        }
+
+        .logo-dark {
+            display: none;
+        }
+
+        body.dark-theme .logo-light {
+            display: none;
+        }
+
+        body.dark-theme .logo-dark {
+            display: block;
+        }
+
+        .brand-logo {
+            width: 34px;
+            height: 34px;
+            flex-shrink: 0;
+        }
+
+        .mobile-brand {
+            align-items: center;
+            gap: 7px;
+        }
+
+        .mobile-brand img {
+            width: 27px;
+            height: 27px;
+            object-fit: contain;
+            vertical-align: middle;
+        }
+
+        .welcome-icon {
+            background: transparent !important;
+            box-shadow: none !important;
+        }
+
+        .welcome-logo {
+            width: 66px;
+            height: 66px;
+            object-fit: contain;
+        }
+
+        .profile-avatar {
+            overflow: hidden;
+        }
+
+        .profile-logo {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border-radius: 50%;
+        }
+    </style>
+
+    <!-- APPLICATION SCRIPT -->
     <script src="script.js" defer></script>
+
 </head>
 
 <body>
@@ -34,50 +106,100 @@
     <!-- MOBILE OVERLAY -->
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
+
     <!-- SIDEBAR -->
     <aside class="sidebar" id="sidebar">
 
+        <!-- SIDEBAR HEADER -->
         <div class="sidebar-header">
 
             <a href="index.html" class="brand" aria-label="ChatAUR Home">
-                <img src="logo.jpg" class="brand-logo" alt="ChatAUR">
-                <span class="brand-name">Chat<span class="brand-highlight">AUR</span></span>
+
+                <img src="logo-light.png"
+                     class="brand-logo theme-logo logo-light"
+                     alt="ChatAUR">
+
+                <img src="logo-dark.png"
+                     class="brand-logo theme-logo logo-dark"
+                     alt="ChatAUR">
+
+                <span class="brand-name">
+                    Chat<span class="brand-highlight">AUR</span>
+                </span>
+
             </a>
 
-            <button class="icon-button close-sidebar" id="closeSidebar" aria-label="Close sidebar">
+            <button
+                class="icon-button close-sidebar"
+                id="closeSidebar"
+                type="button"
+                aria-label="Close sidebar">
+
                 <svg viewBox="0 0 24 24" fill="none">
-                    <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M18 6L6 18M6 6l12 12"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"/>
                 </svg>
+
             </button>
 
         </div>
+
 
         <!-- PRIMARY ACTIONS -->
         <div class="sidebar-actions">
 
-            <button class="new-chat-button" id="newChatBtn" type="button">
+            <button
+                class="new-chat-button"
+                id="newChatBtn"
+                type="button">
+
                 <svg viewBox="0 0 24 24" fill="none">
-                    <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M12 5v14M5 12h14"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"/>
                 </svg>
+
                 <span>New Chat</span>
+
                 <span class="shortcut">Ctrl K</span>
+
             </button>
 
-            <button class="sidebar-link" id="searchChatsBtn" type="button">
+
+            <button
+                class="sidebar-link"
+                id="searchChatsBtn"
+                type="button">
+
                 <svg viewBox="0 0 24 24" fill="none">
-                    <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.8"/>
-                    <path d="m20 20-4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    <circle cx="11" cy="11" r="7"
+                            stroke="currentColor"
+                            stroke-width="1.8"/>
+
+                    <path d="m20 20-4-4"
+                          stroke="currentColor"
+                          stroke-width="1.8"
+                          stroke-linecap="round"/>
                 </svg>
+
                 Search chats
+
                 <span class="shortcut">⌘ F</span>
+
             </button>
 
         </div>
 
+
         <!-- CHAT HISTORY -->
         <div class="history-section">
 
-            <div class="section-heading">YOUR CHATS</div>
+            <div class="section-heading">
+                YOUR CHATS
+            </div>
 
             <div class="chat-history" id="chatHistory">
 
@@ -89,42 +211,100 @@
 
         </div>
 
+
         <!-- SIDEBAR BOTTOM -->
         <div class="sidebar-bottom">
 
-            <button class="sidebar-link" id="exploreToolsBtn" type="button">
+            <button
+                class="sidebar-link"
+                id="exploreToolsBtn"
+                type="button">
+
                 <svg viewBox="0 0 24 24" fill="none">
-                    <path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                    <circle cx="12" cy="12" r="6" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M12 3v3M12 18v3M3 12h3M18 12h3"
+                          stroke="currentColor"
+                          stroke-width="1.8"
+                          stroke-linecap="round"/>
+
+                    <circle cx="12" cy="12" r="6"
+                            stroke="currentColor"
+                            stroke-width="1.8"/>
                 </svg>
+
                 Explore AI Tools
+
             </button>
 
-            <button class="sidebar-link" id="settingsBtn" type="button">
+
+            <button
+                class="sidebar-link"
+                id="settingsBtn"
+                type="button">
+
                 <svg viewBox="0 0 24 24" fill="none">
-                    <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/>
-                    <path d="m19.4 15 .1.1 1.4 1.1-1.5 2.6-1.7-.6a8 8 0 0 1-2 .9l-.3 1.8h-3l-.3-1.8a8 8 0 0 1-2-.9l-1.7.6-1.5-2.6 1.4-1.1a8 8 0 0 1 0-2L6.9 12l1.5-2.6 1.7.6a8 8 0 0 1 2-.9l.3-1.8h3l.3 1.8a8 8 0 0 1 2 .9l1.7-.6 1.5 2.6-1.4 1.1a8 8 0 0 1 0 2z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                    <circle cx="12" cy="12" r="3"
+                            stroke="currentColor"
+                            stroke-width="1.8"/>
+
+                    <path d="m19.4 15 .1.1 1.4 1.1-1.5 2.6-1.7-.6a8 8 0 0 1-2 .9l-.3 1.8h-3l-.3-1.8a8 8 0 0 1-2-.9l-1.7.6-1.5-2.6 1.4-1.1a8 8 0 0 1 0-2L6.9 12l1.5-2.6 1.7.6a8 8 0 0 1 2-.9l.3-1.8h3l.3 1.8a8 8 0 0 1 2 .9l1.7-.6 1.5 2.6-1.4 1.1a8 8 0 0 1 0 2z"
+                          stroke="currentColor"
+                          stroke-width="1.4"
+                          stroke-linejoin="round"/>
                 </svg>
+
                 Settings
+
             </button>
+
 
             <div class="sidebar-divider"></div>
 
-            <button class="profile-button" id="profileBtn" type="button">
+
+            <!-- PROFILE -->
+            <button
+                class="profile-button"
+                id="profileBtn"
+                type="button">
 
                 <div class="profile-avatar">
-                    <img src="logo.jpg" alt="ChatAUR">
+
+                    <img src="logo-light.png"
+                         class="profile-logo theme-logo logo-light"
+                         alt="ChatAUR">
+
+                    <img src="logo-dark.png"
+                         class="profile-logo theme-logo logo-dark"
+                         alt="ChatAUR">
+
                 </div>
+
 
                 <div class="profile-info">
-                    <span class="profile-name">ChatAUR User</span>
-                    <span class="profile-plan">Free Plan</span>
+
+                    <span class="profile-name">
+                        ChatAUR User
+                    </span>
+
+                    <span class="profile-plan">
+                        Free Plan
+                    </span>
+
                 </div>
 
-                <svg class="profile-menu-icon" viewBox="0 0 24 24" fill="none">
-                    <circle cx="5" cy="12" r="1.5" fill="currentColor"/>
-                    <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
-                    <circle cx="19" cy="12" r="1.5" fill="currentColor"/>
+
+                <svg class="profile-menu-icon"
+                     viewBox="0 0 24 24"
+                     fill="none">
+
+                    <circle cx="5" cy="12" r="1.5"
+                            fill="currentColor"/>
+
+                    <circle cx="12" cy="12" r="1.5"
+                            fill="currentColor"/>
+
+                    <circle cx="19" cy="12" r="1.5"
+                            fill="currentColor"/>
+
                 </svg>
 
             </button>
@@ -134,41 +314,87 @@
     </aside>
 
 
+
     <!-- MAIN CONTENT -->
     <main class="main-content">
 
-        <!-- TOP BAR -->
+
+        <!-- TOPBAR -->
         <header class="topbar">
 
             <div class="topbar-left">
 
-                <button class="icon-button menu-button" id="menuBtn" aria-label="Open menu">
+
+                <!-- MOBILE MENU -->
+                <button
+                    class="icon-button menu-button"
+                    id="menuBtn"
+                    type="button"
+                    aria-label="Open menu">
+
                     <svg viewBox="0 0 24 24" fill="none">
-                        <path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        <path d="M4 6h16M4 12h16M4 18h16"
+                              stroke="currentColor"
+                              stroke-width="1.8"
+                              stroke-linecap="round"/>
                     </svg>
+
                 </button>
 
+
+                <!-- MOBILE BRAND -->
                 <div class="mobile-brand">
-                    <img src="logo.jpg" alt="ChatAUR">
-                    <span>Chat<span>AUR</span></span>
+
+                    <img src="logo-light.png"
+                         class="theme-logo logo-light"
+                         alt="ChatAUR">
+
+                    <img src="logo-dark.png"
+                         class="theme-logo logo-dark"
+                         alt="ChatAUR">
+
+                    <span>
+                        Chat<span>AUR</span>
+                    </span>
+
                 </div>
+
 
                 <!-- MODEL SELECTOR -->
                 <div class="model-selector-wrapper">
 
-                    <button class="model-selector" id="modelSelector" type="button">
+                    <button
+                        class="model-selector"
+                        id="modelSelector"
+                        type="button"
+                        aria-expanded="false">
+
                         <span class="model-status"></span>
+
                         <span>ChatAUR AI</span>
+
                         <svg viewBox="0 0 24 24" fill="none">
-                            <path d="m7 10 5 5 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="m7 10 5 5 5-5"
+                                  stroke="currentColor"
+                                  stroke-width="1.8"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"/>
                         </svg>
+
                     </button>
+
 
                     <div class="model-dropdown" id="modelDropdown">
 
-                        <button class="model-option active" data-model="default" type="button">
+                        <button
+                            class="model-option active"
+                            data-model="default"
+                            type="button">
+
                             <strong>ChatAUR AI</strong>
+
                             <span>General purpose assistant</span>
+
                         </button>
 
                     </div>
@@ -177,25 +403,64 @@
 
             </div>
 
+
+
+            <!-- TOPBAR RIGHT -->
             <div class="topbar-right">
 
-                <span class="connection-indicator" id="connectionStatus" title="Connection status">
+
+                <span
+                    class="connection-indicator"
+                    id="connectionStatus"
+                    title="Connection status">
+
                     <span class="connection-dot"></span>
-                    <span class="connection-label">AI Assistant</span>
+
+                    <span class="connection-label">
+                        AI Assistant
+                    </span>
+
                 </span>
 
-                <button class="icon-button" id="themeToggle" aria-label="Toggle theme" title="Toggle theme">
+
+                <!-- THEME -->
+                <button
+                    class="icon-button"
+                    id="themeToggle"
+                    type="button"
+                    aria-label="Toggle theme"
+                    title="Toggle theme">
+
                     <svg viewBox="0 0 24 24" fill="none">
-                        <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8"/>
-                        <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        <circle cx="12" cy="12" r="4"
+                                stroke="currentColor"
+                                stroke-width="1.8"/>
+
+                        <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"
+                              stroke="currentColor"
+                              stroke-width="1.8"
+                              stroke-linecap="round"/>
                     </svg>
+
                 </button>
 
-                <button class="share-button" id="shareBtn" type="button">
+
+                <!-- SHARE -->
+                <button
+                    class="share-button"
+                    id="shareBtn"
+                    type="button">
+
                     <svg viewBox="0 0 24 24" fill="none">
-                        <path d="M12 16V3m-5 5 5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M12 16V3m-5 5 5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"
+                              stroke="currentColor"
+                              stroke-width="1.8"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"/>
                     </svg>
+
                     Share
+
                 </button>
 
             </div>
@@ -203,98 +468,187 @@
         </header>
 
 
+
         <!-- CHAT AREA -->
         <section class="chat-area" id="chatArea">
+
 
             <!-- WELCOME SCREEN -->
             <div class="welcome-screen" id="welcomeScreen">
 
+
+                <!-- WELCOME LOGO -->
                 <div class="welcome-icon">
-                    <img src="logo.jpg" alt="ChatAUR logo">
+
+                    <img src="logo-light.png"
+                         class="theme-logo logo-light welcome-logo"
+                         alt="ChatAUR logo">
+
+                    <img src="logo-dark.png"
+                         class="theme-logo logo-dark welcome-logo"
+                         alt="ChatAUR logo">
+
                 </div>
 
+
+                <!-- WELCOME HEADING -->
                 <div class="welcome-heading">
-                    <h1>What can I help you with?</h1>
-                    <p>Your ideas start here. Ask anything, create anything.</p>
+
+                    <h1>
+                        What can I help you with?
+                    </h1>
+
+                    <p>
+                        Your ideas start here. Ask anything, create anything.
+                    </p>
+
                 </div>
+
+
 
                 <!-- SUGGESTIONS -->
                 <div class="suggestion-grid">
 
-                    <button class="suggestion-card" data-prompt="Help me write something creative." type="button">
+
+                    <button
+                        class="suggestion-card"
+                        data-prompt="Help me write something creative."
+                        type="button">
 
                         <div class="suggestion-icon writing-icon">
+
                             <svg viewBox="0 0 24 24" fill="none">
-                                <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"
+                                      stroke="currentColor"
+                                      stroke-width="1.8"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"/>
                             </svg>
+
                         </div>
 
                         <div>
+
                             <strong>Write anything</strong>
+
                             <span>Emails, stories and ideas</span>
+
                         </div>
 
                     </button>
 
-                    <button class="suggestion-card" data-prompt="Help me understand a difficult topic step by step." type="button">
+
+
+                    <button
+                        class="suggestion-card"
+                        data-prompt="Help me understand a difficult topic step by step."
+                        type="button">
 
                         <div class="suggestion-icon learning-icon">
+
                             <svg viewBox="0 0 24 24" fill="none">
-                                <path d="M12 18V5M7 10l5-5 5 5M5 19h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M12 18V5M7 10l5-5 5 5M5 19h14"
+                                      stroke="currentColor"
+                                      stroke-width="1.8"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"/>
                             </svg>
+
                         </div>
 
                         <div>
+
                             <strong>Learn something</strong>
+
                             <span>Understand complex topics</span>
+
                         </div>
 
                     </button>
 
-                    <button class="suggestion-card" data-prompt="Help me build a professional website with HTML, CSS and JavaScript." type="button">
+
+
+                    <button
+                        class="suggestion-card"
+                        data-prompt="Help me build a professional website with HTML, CSS and JavaScript."
+                        type="button">
 
                         <div class="suggestion-icon coding-icon">
+
                             <svg viewBox="0 0 24 24" fill="none">
-                                <path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"
+                                      stroke="currentColor"
+                                      stroke-width="1.8"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"/>
                             </svg>
+
                         </div>
 
                         <div>
+
                             <strong>Write code</strong>
+
                             <span>Build and debug projects</span>
+
                         </div>
 
                     </button>
 
-                    <button class="suggestion-card" data-prompt="Give me creative ideas for my next project." type="button">
+
+
+                    <button
+                        class="suggestion-card"
+                        data-prompt="Give me creative ideas for my next project."
+                        type="button">
 
                         <div class="suggestion-icon idea-icon">
+
                             <svg viewBox="0 0 24 24" fill="none">
-                                <path d="M9 18h6M10 22h4M8 14a7 7 0 1 1 8 0c-1 .8-1 2-1 2h-6s0-1.2-1-2Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path d="M9 18h6M10 22h4M8 14a7 7 0 1 1 8 0c-1 .8-1 2-1 2h-6s0-1.2-1-2Z"
+                                      stroke="currentColor"
+                                      stroke-width="1.8"
+                                      stroke-linecap="round"
+                                      stroke-linejoin="round"/>
                             </svg>
+
                         </div>
 
                         <div>
+
                             <strong>Get creative</strong>
+
                             <span>Discover new possibilities</span>
+
                         </div>
 
                     </button>
 
                 </div>
 
+
                 <div class="welcome-footer">
+
                     <span>✦</span>
+
                     Powered by ChatAUR AI
+
                 </div>
 
             </div>
 
 
+
             <!-- MESSAGES -->
-            <div class="messages-container" id="messagesContainer" hidden></div>
+            <div
+                class="messages-container"
+                id="messagesContainer"
+                hidden>
+            </div>
+
 
         </section>
+
 
 
         <!-- INPUT AREA -->
@@ -302,59 +656,127 @@
 
             <div class="composer-wrapper">
 
-                <!-- ATTACHMENT PREVIEW -->
-                <div class="attachment-preview" id="attachmentPreview" hidden></div>
 
+                <!-- ATTACHMENT PREVIEW -->
+                <div
+                    class="attachment-preview"
+                    id="attachmentPreview"
+                    hidden>
+                </div>
+
+
+                <!-- COMPOSER -->
                 <div class="composer-box">
+
 
                     <textarea
                         id="messageInput"
                         placeholder="Message ChatAUR..."
                         rows="1"
-                        maxlength="20000"
-                        aria-label="Message ChatAUR"
-                    ></textarea>
+                        maxlength="12000"
+                        aria-label="Message ChatAUR">
+                    </textarea>
+
+
 
                     <div class="composer-toolbar">
 
+
+                        <!-- LEFT TOOLS -->
                         <div class="composer-tools">
 
-                            <button class="composer-tool" id="attachBtn" type="button" aria-label="Attach files" title="Attach files">
+
+                            <!-- ATTACHMENT -->
+                            <button
+                                class="composer-tool"
+                                id="attachBtn"
+                                type="button"
+                                aria-label="Attach files"
+                                title="Attach files">
+
                                 <svg viewBox="0 0 24 24" fill="none">
-                                    <path d="M21 11.5 12.5 20a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.8-2.8l8.5-8.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <path d="M21 11.5 12.5 20a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.8-2.8l8.5-8.5"
+                                          stroke="currentColor"
+                                          stroke-width="1.8"
+                                          stroke-linecap="round"
+                                          stroke-linejoin="round"/>
                                 </svg>
+
                             </button>
+
 
                             <input
                                 type="file"
                                 id="fileInput"
                                 hidden
                                 multiple
-                                accept="image/*,.pdf,.txt,.doc,.docx,.csv"
-                            >
+                                accept="image/*,.pdf,.txt,.doc,.docx,.csv">
 
-                            <button class="tool-label" id="toolsBtn" type="button">
+
+                            <!-- TOOLS -->
+                            <button
+                                class="tool-label"
+                                id="toolsBtn"
+                                type="button">
+
                                 <svg viewBox="0 0 24 24" fill="none">
-                                    <path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                                    <path d="M12 3v18M3 12h18"
+                                          stroke="currentColor"
+                                          stroke-width="1.8"
+                                          stroke-linecap="round"/>
                                 </svg>
+
                                 Tools
+
                             </button>
 
                         </div>
 
+
+
+                        <!-- RIGHT ACTIONS -->
                         <div class="composer-actions">
 
-                            <button class="icon-button voice-button" id="voiceBtn" type="button" aria-label="Voice input" title="Voice input">
+
+                            <!-- VOICE -->
+                            <button
+                                class="icon-button voice-button"
+                                id="voiceBtn"
+                                type="button"
+                                aria-label="Voice input"
+                                title="Voice input">
+
                                 <svg viewBox="0 0 24 24" fill="none">
-                                    <rect x="9" y="2" width="6" height="13" rx="3" stroke="currentColor" stroke-width="1.8"/>
-                                    <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                                    <rect x="9" y="2" width="6" height="13" rx="3"
+                                          stroke="currentColor"
+                                          stroke-width="1.8"/>
+
+                                    <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"
+                                          stroke="currentColor"
+                                          stroke-width="1.8"
+                                          stroke-linecap="round"/>
                                 </svg>
+
                             </button>
 
-                            <button class="send-button" id="sendBtn" type="button" aria-label="Send message" disabled>
+
+
+                            <!-- SEND -->
+                            <button
+                                class="send-button"
+                                id="sendBtn"
+                                type="button"
+                                aria-label="Send message"
+                                disabled>
+
                                 <svg viewBox="0 0 24 24" fill="none">
-                                    <path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    <path d="M12 19V5M5 12l7-7 7 7"
+                                          stroke="currentColor"
+                                          stroke-width="2"
+                                          stroke-linecap="round"
+                                          stroke-linejoin="round"/>
                                 </svg>
+
                             </button>
 
                         </div>
@@ -363,6 +785,9 @@
 
                 </div>
 
+
+
+                <!-- DISCLAIMER -->
                 <div class="composer-disclaimer">
                     ChatAUR can make mistakes. Verify important information.
                 </div>
@@ -376,7 +801,11 @@
 </div>
 
 
-<!-- TOOLS MODAL -->
+
+<!-- ==========================================
+     TOOLS MODAL
+========================================== -->
+
 <div class="modal-backdrop" id="toolsModal" hidden>
 
     <div class="modal-content">
@@ -384,60 +813,134 @@
         <div class="modal-header">
 
             <div>
+
                 <h2>Explore AI Tools</h2>
-                <p>One intelligent assistant. Endless possibilities.</p>
+
+                <p>
+                    One intelligent assistant. Endless possibilities.
+                </p>
+
             </div>
 
-            <button class="icon-button modal-close" data-close="toolsModal" type="button" aria-label="Close">
+
+            <button
+                class="icon-button modal-close"
+                data-close="toolsModal"
+                type="button"
+                aria-label="Close">
+
                 <svg viewBox="0 0 24 24" fill="none">
-                    <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M18 6 6 18M6 6l12 12"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"/>
                 </svg>
+
             </button>
 
         </div>
+
+
 
         <div class="tools-grid">
 
-            <button class="tool-card" data-prompt="Help me write and improve a document." type="button">
+
+            <button
+                class="tool-card"
+                data-prompt="Help me write and improve a document."
+                type="button">
+
                 <span>✍️</span>
+
                 <strong>Writing Assistant</strong>
+
                 <small>Write, rewrite and improve content</small>
+
             </button>
 
-            <button class="tool-card" data-prompt="Create an image based on this idea: " type="button">
+
+
+            <button
+                class="tool-card"
+                data-prompt="Create an image based on this idea: "
+                type="button">
+
                 <span>🎨</span>
+
                 <strong>Image Creation</strong>
+
                 <small>Turn ideas into images</small>
+
             </button>
 
-            <button class="tool-card" data-prompt="Help me analyze the document I uploaded." type="button">
+
+
+            <button
+                class="tool-card"
+                data-prompt="Help me analyze the document I uploaded."
+                type="button">
+
                 <span>📄</span>
+
                 <strong>Document AI</strong>
+
                 <small>Understand and summarize files</small>
+
             </button>
 
-            <button class="tool-card" data-prompt="Help me research this topic carefully." type="button">
+
+
+            <button
+                class="tool-card"
+                data-prompt="Help me research this topic carefully."
+                type="button">
+
                 <span>🔎</span>
+
                 <strong>Research Assistant</strong>
+
                 <small>Explore and understand topics</small>
+
             </button>
 
-            <button class="tool-card" data-prompt="Help me write, improve and debug code." type="button">
+
+
+            <button
+                class="tool-card"
+                data-prompt="Help me write, improve and debug code."
+                type="button">
+
                 <span>💻</span>
+
                 <strong>Coding Assistant</strong>
+
                 <small>Build and troubleshoot projects</small>
+
             </button>
 
-            <button class="tool-card" data-prompt="Translate the following text while preserving its meaning: " type="button">
+
+
+            <button
+                class="tool-card"
+                data-prompt="Translate the following text while preserving its meaning: "
+                type="button">
+
                 <span>🌐</span>
+
                 <strong>Translator</strong>
+
                 <small>Translate across languages</small>
+
             </button>
+
 
         </div>
 
+
         <p class="modal-note">
+
             You can also use these capabilities directly by describing what you need in chat.
+
         </p>
 
     </div>
@@ -445,76 +948,141 @@
 </div>
 
 
-<!-- SETTINGS MODAL -->
+
+<!-- ==========================================
+     SETTINGS MODAL
+========================================== -->
+
 <div class="modal-backdrop" id="settingsModal" hidden>
 
     <div class="modal-content settings-content">
 
+
         <div class="modal-header">
 
             <div>
+
                 <h2>Settings</h2>
-                <p>Customize your ChatAUR experience.</p>
+
+                <p>
+                    Customize your ChatAUR experience.
+                </p>
+
             </div>
 
-            <button class="icon-button modal-close" data-close="settingsModal" type="button" aria-label="Close">
+
+            <button
+                class="icon-button modal-close"
+                data-close="settingsModal"
+                type="button"
+                aria-label="Close">
+
                 <svg viewBox="0 0 24 24" fill="none">
-                    <path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M18 6 6 18M6 6l12 12"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"/>
                 </svg>
+
             </button>
 
         </div>
 
+
+
+        <!-- APPEARANCE -->
         <div class="settings-option">
 
             <div>
+
                 <strong>Appearance</strong>
-                <p>Switch between light and dark themes.</p>
+
+                <p>
+                    Switch between light and dark themes.
+                </p>
+
             </div>
 
-            <button class="settings-action" id="settingsThemeBtn" type="button">
+
+            <button
+                class="settings-action"
+                id="settingsThemeBtn"
+                type="button">
+
                 Toggle Theme
+
             </button>
 
         </div>
 
+
+
+        <!-- INSTALL -->
         <div class="settings-option">
 
             <div>
+
                 <strong>Install ChatAUR</strong>
-                <p>Add ChatAUR to your device for a convenient app-like experience.</p>
+
+                <p>
+                    Add ChatAUR to your device for a convenient app-like experience.
+                </p>
+
             </div>
 
-            <button class="settings-action" id="settingsInstallBtn" type="button">
+
+            <button
+                class="settings-action"
+                id="settingsInstallBtn"
+                type="button">
+
                 Install
+
             </button>
 
         </div>
 
+
+
+        <!-- STORAGE -->
         <div class="settings-option">
 
             <div>
+
                 <strong>Conversation storage</strong>
-                <p>Your current chat history is stored in this browser.</p>
+
+                <p>
+                    Your current chat history is stored in this browser.
+                </p>
+
             </div>
 
-            <span class="settings-value">Local</span>
+
+            <span class="settings-value">
+                Local
+            </span>
 
         </div>
+
 
     </div>
 
 </div>
 
 
-<!-- ACCESSIBLE STATUS -->
+
+<!-- ==========================================
+     ACCESSIBLE STATUS
+========================================== -->
+
 <div
     class="sr-only"
     id="statusMessage"
     role="status"
     aria-live="polite"
-    aria-atomic="true"
-></div>
+    aria-atomic="true">
+</div>
+
 
 
 </body>
