@@ -1,33 +1,65 @@
+
 {
   "id": "./",
-  "name": "ChatAUR - Your AI Workspace",
+  "name": "ChatAUR — Your AI Workspace",
   "short_name": "ChatAUR",
-  "description": "Your intelligent AI assistant for conversations, creativity, research and more.",
-  "start_url": "./",
+  "description": "ChatAUR by AUR Digital — Your intelligent AI workspace for conversations, coding, writing and image creation.",
+  "lang": "en",
+  "dir": "auto",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "any",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
-  "categories": ["productivity", "education", "utilities"],
+  "categories": [
+    "productivity",
+    "utilities",
+    "education"
+  ],
+  "prefer_related_applications": false,
   "icons": [
     {
-      "src": "assets/icon-192.png",
+      "src": "./assets/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/icon-512.png",
+      "src": "./assets/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/icon-512.png",
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "./assets/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "New Chat",
+      "short_name": "New Chat",
+      "description": "Start a new AI conversation",
+      "url": "./index.html"
     }
   ]
 }

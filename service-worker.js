@@ -1,17 +1,27 @@
 
-/* =========================================================
-   ChatAUR — PROGRESSIVE WEB APP SERVICE WORKER
-   Version: 2.0.0
-   Reliable caching, offline shell and automatic updates
-   ========================================================= */
+/* ============================================================
+   ChatAUR — PREMIUM SERVICE WORKER
+   Version 6.0.0
+   Developed by AUR Digital
+
+   Features:
+   - App shell caching
+   - Offline fallback
+   - Network-first HTML navigation
+   - Cache-first local assets
+   - Automatic cache cleanup
+   - Safe API request handling
+   - Automatic service worker updates
+   ============================================================ */
 
 "use strict";
 
-const CACHE_VERSION = "chataur-v2.0.0";
+const SW_VERSION = "6.0.0";
 
-const APP_CACHE = `${CACHE_VERSION}-app`;
+const CACHE_PREFIX = "chataur";
 
-const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
+const STATIC_CACHE = `${CACHE_PREFIX}-static-${SW_VERSION}`;
+const DYNAMIC_CACHE = `${CACHE_PREFIX}-dynamic-${SW_VERSION}`;
 
 const APP_SHELL = [
     "./",
@@ -19,210 +29,330 @@ const APP_SHELL = [
     "./style.css",
     "./script.js",
     "./manifest.json",
-    "./assets/logo.png",
+    "./logo-light.png",
+    "./logo-dark.png",
     "./assets/icon-192.png",
     "./assets/icon-512.png",
     "./assets/apple-touch-icon.png"
 ];
 
-/* ================= INSTALL ================= */
+const OFFLINE_PAGE = "./index.html";
+
+const MAX_DYNAMIC_ENTRIES = 60;
+
+
+/* ============================================================
+   01. INSTALL
+   ============================================================ */
 
 self.addEventListener("install", event => {
+
     event.waitUntil(
         (async () => {
-            const cache = await caches.open(APP_CACHE);
 
-            // Cache available local app files.
-            await Promise.all(
-                APP_SHELL.map(async path => {
+            const cache = await caches.open(STATIC_CACHE);
+
+            await Promise.allSettled(
+                APP_SHELL.map(async url => {
+
                     try {
-                        const response = await fetch(path, {
+
+                        const response = await fetch(url, {
                             cache: "reload"
                         });
 
-                        if (response.ok) {
-                            await cache.put(path, response);
+                        if (response.ok && response.type === "basic") {
+                            await cache.put(url, response);
                         }
+
                     } catch (error) {
+
                         console.warn(
-                            "Unable to cache:",
-                            path
+                            "ChatAUR cache skipped:",
+                            url
                         );
+
                     }
+
                 })
             );
 
             await self.skipWaiting();
+
         })()
     );
+
 });
 
-/* ================= ACTIVATE ================= */
+
+/* ============================================================
+   02. ACTIVATE
+   ============================================================ */
 
 self.addEventListener("activate", event => {
+
     event.waitUntil(
         (async () => {
+
             const keys = await caches.keys();
 
             await Promise.all(
-                keys.map(key => {
-                    if (
-                        key.startsWith("chataur-") &&
-                        key !== APP_CACHE &&
-                        key !== RUNTIME_CACHE
-                    ) {
-                        return caches.delete(key);
-                    }
-                })
+
+                keys
+                    .filter(key =>
+                        key.startsWith(CACHE_PREFIX) &&
+                        ![
+                            STATIC_CACHE,
+                            DYNAMIC_CACHE
+                        ].includes(key)
+                    )
+                    .map(key => caches.delete(key))
+
             );
 
             await self.clients.claim();
+
         })()
     );
+
 });
 
-/* ================= FETCH ================= */
+
+/* ============================================================
+   03. REQUEST FILTER
+   ============================================================ */
+
+function isSameOrigin(url) {
+
+    return url.origin === self.location.origin;
+
+}
+
+
+function isAPIRequest(url) {
+
+    return (
+        url.pathname.includes("/api/") ||
+        url.hostname.includes("workers.dev")
+    );
+
+}
+
+
+function isStaticAsset(request) {
+
+    return (
+        request.destination === "style" ||
+        request.destination === "script" ||
+        request.destination === "image" ||
+        request.destination === "font" ||
+        /\.(css|js|png|jpg|jpeg|webp|svg|ico|woff2?)$/i.test(
+            new URL(request.url).pathname
+        )
+    );
+
+}
+
+
+/* ============================================================
+   04. CACHE MANAGEMENT
+   ============================================================ */
+
+async function saveDynamicResponse(request, response) {
+
+    if (!response || !response.ok || response.type !== "basic") {
+        return;
+    }
+
+    const cache = await caches.open(DYNAMIC_CACHE);
+
+    await cache.put(request, response.clone());
+
+    const keys = await cache.keys();
+
+    if (keys.length > MAX_DYNAMIC_ENTRIES) {
+
+        await cache.delete(keys[0]);
+
+    }
+
+}
+
+
+/* ============================================================
+   05. NETWORK-FIRST NAVIGATION
+   ============================================================ */
+
+async function handleNavigation(request) {
+
+    try {
+
+        const response = await fetch(request);
+
+        if (response.ok && response.type === "basic") {
+
+            const cache = await caches.open(STATIC_CACHE);
+
+            await cache.put(
+                OFFLINE_PAGE,
+                response.clone()
+            );
+
+        }
+
+        return response;
+
+    } catch (error) {
+
+        const cached =
+            await caches.match(request) ||
+            await caches.match(OFFLINE_PAGE);
+
+        if (cached) {
+            return cached;
+        }
+
+        return new Response(
+            "ChatAUR is currently unavailable offline.",
+            {
+                status: 503,
+                headers: {
+                    "Content-Type": "text/plain; charset=utf-8"
+                }
+            }
+        );
+
+    }
+
+}
+
+
+/* ============================================================
+   06. CACHE-FIRST STATIC ASSETS
+   ============================================================ */
+
+async function handleStaticAsset(request) {
+
+    const cached = await caches.match(request);
+
+    if (cached) {
+        return cached;
+    }
+
+    try {
+
+        const response = await fetch(request);
+
+        if (response.ok && response.type === "basic") {
+
+            await saveDynamicResponse(
+                request,
+                response
+            );
+
+        }
+
+        return response;
+
+    } catch (error) {
+
+        return new Response(
+            "",
+            {
+                status: 503,
+                statusText: "Asset unavailable offline"
+            }
+        );
+
+    }
+
+}
+
+
+/* ============================================================
+   07. FETCH HANDLER
+   ============================================================ */
 
 self.addEventListener("fetch", event => {
+
     const request = event.request;
 
-    if (request.method !== "GET") return;
+    if (request.method !== "GET") {
+        return;
+    }
 
     const url = new URL(request.url);
 
-    // Never cache AI requests or third-party API responses.
-    if (
-        url.pathname.startsWith("/api/") ||
-        url.hostname.includes("workers.dev")
-    ) {
+    if (!isSameOrigin(url)) {
         return;
     }
 
-    // Ignore cross-origin requests.
-    if (url.origin !== self.location.origin) {
+    // Never cache AI requests or API responses.
+
+    if (isAPIRequest(url)) {
         return;
     }
 
-    // Navigation: network first, cached app shell fallback.
+    // HTML page navigation.
+
     if (request.mode === "navigate") {
+
         event.respondWith(
-            (async () => {
-                try {
-                    const response = await fetch(request);
-
-                    if (response.ok) {
-                        const cache = await caches.open(APP_CACHE);
-
-                        await cache.put(
-                            "./index.html",
-                            response.clone()
-                        );
-                    }
-
-                    return response;
-
-                } catch (error) {
-                    return (
-                        await caches.match("./index.html")
-                    ) || new Response(
-                        `
-                        <!DOCTYPE html>
-                        <html>
-                        <head>
-                            <meta charset="UTF-8">
-                            <meta name="viewport"
-                                  content="width=device-width,initial-scale=1">
-                            <title>ChatAUR Offline</title>
-                            <style>
-                                body {
-                                    font-family: Arial,sans-serif;
-                                    display:grid;
-                                    place-items:center;
-                                    min-height:100vh;
-                                    margin:0;
-                                    background:#f7f7f8;
-                                    color:#202123;
-                                    text-align:center;
-                                }
-                                main { padding:25px; }
-                            </style>
-                        </head>
-                        <body>
-                            <main>
-                                <h1>ChatAUR</h1>
-                                <h2>You're offline</h2>
-                                <p>Reconnect to the internet and try again.</p>
-                                <button onclick="location.reload()">
-                                    Retry
-                                </button>
-                            </main>
-                        </body>
-                        </html>
-                        `,
-                        {
-                            headers: {
-                                "Content-Type": "text/html;charset=utf-8"
-                            }
-                        }
-                    );
-                }
-            })()
+            handleNavigation(request)
         );
 
         return;
     }
 
-    // Static resources: cache first, network fallback.
-    event.respondWith(
-        (async () => {
-            const cached = await caches.match(request);
+    // Local application resources.
 
-            if (cached) return cached;
+    if (isStaticAsset(request)) {
 
-            try {
-                const response = await fetch(request);
+        event.respondWith(
+            handleStaticAsset(request)
+        );
 
-                if (
-                    response.ok &&
-                    response.type === "basic"
-                ) {
-                    const cache = await caches.open(RUNTIME_CACHE);
+    }
 
-                    await cache.put(
-                        request,
-                        response.clone()
-                    );
-                }
-
-                return response;
-
-            } catch (error) {
-                return new Response(
-                    "This resource is unavailable offline.",
-                    {
-                        status: 503,
-                        headers: {
-                            "Content-Type": "text/plain"
-                        }
-                    }
-                );
-            }
-        })()
-    );
 });
 
-/* ================= MESSAGE HANDLER ================= */
+
+/* ============================================================
+   08. UPDATE MESSAGE
+   ============================================================ */
 
 self.addEventListener("message", event => {
-    if (!event.data) return;
+
+    if (!event.data) {
+        return;
+    }
 
     if (event.data.type === "SKIP_WAITING") {
+
         self.skipWaiting();
+
     }
 
-    if (event.data.type === "CLEAR_RUNTIME_CACHE") {
-        event.waitUntil(
-            caches.delete(RUNTIME_CACHE)
-        );
-    }
 });
+
+
+/* ============================================================
+   09. BACKGROUND UPDATE CHECK
+   ============================================================ */
+
+self.addEventListener("periodicsync", event => {
+
+    if (event.tag === "chataur-update") {
+
+        event.waitUntil(
+            self.registration.update()
+        );
+
+    }
+
+});
+
+
+/* ============================================================
+   END — ChatAUR SERVICE WORKER
+   ============================================================ */

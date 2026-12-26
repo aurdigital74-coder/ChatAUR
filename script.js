@@ -1,55 +1,65 @@
 
-/* ============================================================
-   ChatAUR — PREMIUM FRONTEND ENGINE
+/* ================================================================
+   ChatAUR — PREMIUM AI WORKSPACE
+   Version: 7.0.0
    Developed by AUR Digital
-   Version 6.0.0
 
-   FRONTEND FEATURES
-   - AI conversations
-   - Persistent chat history
-   - New / Rename / Delete conversations
-   - Search conversations
-   - Edit user messages
-   - Copy user messages
-   - Copy AI responses
-   - Regenerate AI responses
-   - AI response feedback (Like / Dislike)
-   - Image generation and display
-   - Image and text attachments
+   FRONTEND ENGINE
+   - ChatGPT-inspired conversation experience
+   - Persistent conversations
+   - New / Rename / Delete / Search
+   - Edit and regenerate messages
+   - Copy / Like / Dislike
+   - Image generation
+   - Image understanding
+   - Text, CSV and Markdown attachments
    - Voice input
    - Light / Dark theme
-   - Automatic logo switching
-   - Mobile responsive sidebar
+   - Automatic theme logo switching
+   - Mobile sidebar
+   - Responsive interactions
+   - Conversation sharing
    - PWA installation
-   - Share conversations
    - Keyboard shortcuts
+   - Request cancellation
    - Safe message rendering
-   - Request cancellation and timeout
-   - Improved error handling
+   - Robust local storage
+   - Error handling
 
    BACKEND
    Cloudflare Workers AI
 
-   API:
+   API
    POST /api/chat
+   POST /api/image
+   GET  /api/health
 
-   ============================================================ */
+   ================================================================ */
 
 "use strict";
 
 
-/* ============================================================
+/* ================================================================
    01. CONFIGURATION
-   ============================================================ */
+   ================================================================ */
 
 const CONFIG = Object.freeze({
 
     APP_NAME: "ChatAUR",
 
-    VERSION: "6.0.0",
+    VERSION: "7.0.0",
 
-    API_URL:
+    API_BASE:
+        "https://chataur-ai.mushtarcontracting.workers.dev",
+
+    API_CHAT:
         "https://chataur-ai.mushtarcontracting.workers.dev/api/chat",
+
+    API_IMAGE:
+        "https://chataur-ai.mushtarcontracting.workers.dev/api/image",
+
+    API_HEALTH:
+        "https://chataur-ai.mushtarcontracting.workers.dev/api/health",
 
     STORAGE: {
         CHATS: "chataur_conversations",
@@ -61,7 +71,9 @@ const CONFIG = Object.freeze({
 
     MAX_FILES: 4,
 
-    MAX_FILE_SIZE: 4 * 1024 * 1024,
+    MAX_IMAGE_SIZE: 4 * 1024 * 1024,
+
+    MAX_TEXT_SIZE: 200 * 1024,
 
     MAX_HISTORY: 16,
 
@@ -69,74 +81,100 @@ const CONFIG = Object.freeze({
 
     MAX_INPUT_HEIGHT: 220,
 
-    WELCOME_TITLE: "What can I help you with?",
+    MAX_TITLE_LENGTH: 80,
+
+    SERVICE_WORKER: "./service-worker.js",
 
     LOGOS: {
-        LIGHT: "logo-light.png",
-        DARK: "logo-dark.png"
-    }
+        LIGHT: "./logo.jpg",
+        DARK: "./logo.jpg"
+    },
+
+    SUPPORTED_TEXT_EXTENSIONS: [
+        "txt",
+        "csv",
+        "md"
+    ],
+
+    SUPPORTED_IMAGE_TYPES: [
+        "image/png",
+        "image/jpeg",
+        "image/webp",
+        "image/gif"
+    ]
 
 });
 
 
-/* ============================================================
-   02. DOM ELEMENTS
-   ============================================================ */
+/* ================================================================
+   02. DOM HELPERS
+   ================================================================ */
 
-const $ = id => document.getElementById(id);
+const $ = selector => document.querySelector(selector);
+
+const $$ = selector => [
+    ...document.querySelectorAll(selector)
+];
+
+const byId = id => document.getElementById(id);
+
 
 const DOM = {
 
-    sidebar: $("sidebar"),
-    overlay: $("sidebarOverlay"),
-    menu: $("menuBtn"),
-    closeSidebar: $("closeSidebar"),
+    sidebar: byId("sidebar"),
+    overlay: byId("sidebarOverlay"),
 
-    newChat: $("newChatBtn"),
-    searchChats: $("searchChatsBtn"),
-    chatHistory: $("chatHistory"),
-    emptyHistory: $("emptyHistory"),
+    menu: byId("menuBtn"),
+    closeSidebar: byId("closeSidebar"),
 
-    welcome: $("welcomeScreen"),
-    messages: $("messagesContainer"),
-    chatArea: $("chatArea"),
+    newChat: byId("newChatBtn"),
+    search: byId("searchChatsBtn"),
 
-    input: $("messageInput"),
-    send: $("sendBtn"),
+    history: byId("chatHistory"),
+    emptyHistory: byId("emptyHistory"),
 
-    theme: $("themeToggle"),
-    settingsTheme: $("settingsThemeBtn"),
+    welcome: byId("welcomeScreen"),
+    messages: byId("messagesContainer"),
+    chatArea: byId("chatArea"),
 
-    tools: $("toolsBtn"),
-    exploreTools: $("exploreToolsBtn"),
-    settings: $("settingsBtn"),
+    input: byId("messageInput"),
+    send: byId("sendBtn"),
 
-    toolsModal: $("toolsModal"),
-    settingsModal: $("settingsModal"),
+    theme: byId("themeToggle"),
+    settingsTheme: byId("settingsThemeBtn"),
 
-    modelSelector: $("modelSelector"),
-    modelDropdown: $("modelDropdown"),
+    tools: byId("toolsBtn"),
+    exploreTools: byId("exploreToolsBtn"),
 
-    attach: $("attachBtn"),
-    fileInput: $("fileInput"),
-    attachmentPreview: $("attachmentPreview"),
+    toolsModal: byId("toolsModal"),
+    settingsModal: byId("settingsModal"),
 
-    voice: $("voiceBtn"),
-    share: $("shareBtn"),
+    settings: byId("settingsBtn"),
 
-    install: $("settingsInstallBtn"),
+    model: byId("modelSelector"),
+    modelDropdown: byId("modelDropdown"),
 
-    profile: $("profileBtn"),
+    attach: byId("attachBtn"),
+    fileInput: byId("fileInput"),
+    preview: byId("attachmentPreview"),
 
-    connection: $("connectionStatus"),
-    status: $("statusMessage")
+    voice: byId("voiceBtn"),
+    share: byId("shareBtn"),
+
+    install: byId("settingsInstallBtn"),
+
+    profile: byId("profileBtn"),
+
+    connection: byId("connectionStatus"),
+
+    status: byId("statusMessage")
 
 };
 
 
-/* ============================================================
+/* ================================================================
    03. APPLICATION STATE
-   ============================================================ */
+   ================================================================ */
 
 const State = {
 
@@ -154,88 +192,98 @@ const State = {
 
     abortController: null,
 
-    installPrompt: null,
+    requestId: 0,
 
     pendingEdit: null,
 
-    requestId: 0,
+    lastRequest: null,
 
-    lastRequest: null
+    installPrompt: null,
+
+    imageMode: false,
+
+    selectedModel: null,
+
+    searchQuery: "",
+
+    initialized: false,
+
+    currentRequestChatId: null
 
 };
 
 
-/* ============================================================
-   04. SVG ICON SYSTEM
-   ============================================================ */
+/* ================================================================
+   04. ICON SYSTEM
+   ================================================================ */
 
 const ICONS = {
 
     edit: `
         <svg viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="1.8"
-             stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 20h9"/>
-            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>
+        stroke="currentColor" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 20h9"/>
+        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>
         </svg>
     `,
 
     copy: `
         <svg viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="1.8"
-             stroke-linecap="round" stroke-linejoin="round">
-            <rect x="8" y="8" width="13" height="13" rx="2"/>
-            <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>
+        stroke="currentColor" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round">
+        <rect x="8" y="8" width="13" height="13" rx="2"/>
+        <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>
         </svg>
     `,
 
     retry: `
         <svg viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="1.8"
-             stroke-linecap="round" stroke-linejoin="round">
-            <path d="M20 7v5h-5"/>
-            <path d="M4 17v-5h5"/>
-            <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12"/>
-            <path d="M4 12l2.8 5a7 7 0 0 0 11.6-2"/>
+        stroke="currentColor" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 7v5h-5"/>
+        <path d="M4 17v-5h5"/>
+        <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12"/>
+        <path d="M4 12l2.8 5a7 7 0 0 0 11.6-2"/>
         </svg>
     `,
 
     like: `
         <svg viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="1.8"
-             stroke-linecap="round" stroke-linejoin="round">
-            <path d="M7 10v12"/>
-            <path d="M15 5.9 14 10h5.7a2 2 0 0 1 2 2.3l-1.3 8a2 2 0 0 1-2 1.7H7V10l4.2-7a2.2 2.2 0 0 1 3.8 2.9Z"/>
-            <path d="M3 10h4v12H3z"/>
+        stroke="currentColor" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M7 10v12"/>
+        <path d="M15 5.9 14 10h5.7a2 2 0 0 1 2 2.3l-1.3 8a2 2 0 0 1-2 1.7H7V10l4.2-7a2.2 2.2 0 0 1 3.8 2.9Z"/>
+        <path d="M3 10h4v12H3z"/>
         </svg>
     `,
 
     dislike: `
         <svg viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="1.8"
-             stroke-linecap="round" stroke-linejoin="round">
-            <path d="M7 14V2"/>
-            <path d="m15 18  -1-4h5.7a2 2 0 0 0 2-2.3l-1.3-8a2 2 0 0 0-2-1.7H7v12l4.2 7a2.2 2.2 0 0 0 3.8-2.9Z"/>
-            <path d="M3 2h4v12H3z"/>
+        stroke="currentColor" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M7 14V2"/>
+        <path d="m15 18-1-4h5.7a2 2 0 0 0 2-2.3l-1.3-8a2 2 0 0 0-2-1.7H7v12l4.2 7a2.2 2.2 0 0 0 3.8-2.9Z"/>
+        <path d="M3 2h4v12H3z"/>
         </svg>
     `,
 
     delete: `
         <svg viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="1.8"
-             stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 6h18"/>
-            <path d="M8 6V4h8v2"/>
-            <path d="m19 6-1 14H6L5 6"/>
-            <path d="M10 11v5M14 11v5"/>
+        stroke="currentColor" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 6h18"/>
+        <path d="M8 6V4h8v2"/>
+        <path d="m19 6-1 14H6L5 6"/>
+        <path d="M10 11v5M14 11v5"/>
         </svg>
     `,
 
     more: `
         <svg viewBox="0 0 24 24" fill="currentColor">
-            <circle cx="5" cy="12" r="1.6"/>
-            <circle cx="12" cy="12" r="1.6"/>
-            <circle cx="19" cy="12" r="1.6"/>
+        <circle cx="5" cy="12" r="1.6"/>
+        <circle cx="12" cy="12" r="1.6"/>
+        <circle cx="19" cy="12" r="1.6"/>
         </svg>
     `
 
@@ -244,20 +292,20 @@ const ICONS = {
 
 function createIcon(name) {
 
-    const template = document.createElement("span");
+    const span = document.createElement("span");
 
-    template.className = "action-icon";
+    span.className = "action-icon";
 
-    template.innerHTML = ICONS[name] || "";
+    span.innerHTML = ICONS[name] || "";
 
-    return template;
+    return span;
 
 }
 
 
-/* ============================================================
-   05. GENERAL UTILITIES
-   ============================================================ */
+/* ================================================================
+   05. UTILITIES
+   ================================================================ */
 
 function createId() {
 
@@ -278,15 +326,16 @@ function now() {
 
 function escapeHTML(value) {
 
-    return String(value).replace(/[&<>"']/g, char => ({
-
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;"
-
-    })[char]);
+    return String(value ?? "").replace(
+        /[&<>"']/g,
+        char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        })[char]
+    );
 
 }
 
@@ -299,7 +348,7 @@ function notify(message) {
 
     requestAnimationFrame(() => {
 
-        DOM.status.textContent = message;
+        DOM.status.textContent = String(message);
 
     });
 
@@ -316,7 +365,7 @@ function safeStorageRead(key, fallback) {
 
     } catch (error) {
 
-        console.error("Storage read error:", error);
+        console.warn("ChatAUR storage read:", error);
 
         return fallback;
 
@@ -325,48 +374,23 @@ function safeStorageRead(key, fallback) {
 }
 
 
-function saveStorage() {
+function safeStorageWrite(key, value) {
 
     try {
 
-        localStorage.setItem(
-            CONFIG.STORAGE.CHATS,
-            JSON.stringify(State.chats)
-        );
+        localStorage.setItem(key, value);
 
-        localStorage.setItem(
-            CONFIG.STORAGE.ACTIVE,
-            State.activeChatId || ""
-        );
+        return true;
 
     } catch (error) {
 
-        console.error("ChatAUR storage error:", error);
+        console.error("ChatAUR storage write:", error);
 
-        notify("Unable to save changes. Browser storage may be full.");
+        notify("Browser storage is full or unavailable.");
+
+        return false;
 
     }
-
-}
-
-
-function scrollToBottom() {
-
-    requestAnimationFrame(() => {
-
-        if (DOM.chatArea) {
-
-            DOM.chatArea.scrollTo({
-
-                top: DOM.chatArea.scrollHeight,
-
-                behavior: "smooth"
-
-            });
-
-        }
-
-    });
 
 }
 
@@ -375,7 +399,26 @@ function getActiveChat() {
 
     return State.chats.find(
         chat => chat.id === State.activeChatId
-    );
+    ) || null;
+
+}
+
+
+function scrollToBottom() {
+
+    requestAnimationFrame(() => {
+
+        if (!DOM.chatArea) return;
+
+        DOM.chatArea.scrollTo({
+
+            top: DOM.chatArea.scrollHeight,
+
+            behavior: "smooth"
+
+        });
+
+    });
 
 }
 
@@ -384,7 +427,10 @@ function setConnection(online) {
 
     if (!DOM.connection) return;
 
-    DOM.connection.classList.toggle("offline", !online);
+    DOM.connection.classList.toggle(
+        "offline",
+        !online
+    );
 
     const label = DOM.connection.querySelector(
         ".connection-label"
@@ -401,9 +447,62 @@ function setConnection(online) {
 }
 
 
-/* ============================================================
+/* ================================================================
    06. CHAT STORAGE
-   ============================================================ */
+   ================================================================ */
+
+function normalizeChat(chat) {
+
+    if (
+        !chat ||
+        typeof chat.id !== "string" ||
+        !Array.isArray(chat.messages)
+    ) {
+
+        return null;
+
+    }
+
+    const messages = chat.messages
+        .filter(message =>
+
+            message &&
+            typeof message.id === "string" &&
+            ["user", "assistant"].includes(message.role)
+
+        )
+        .map(message => ({
+
+            id: message.id,
+
+            role: message.role,
+
+            content: String(message.content || ""),
+
+            timestamp: Number(message.timestamp) || now(),
+
+            feedback: message.feedback || null,
+
+            image: message.image || null
+
+        }));
+
+    return {
+
+        id: chat.id,
+
+        title: String(chat.title || "New conversation"),
+
+        createdAt: Number(chat.createdAt) || now(),
+
+        updatedAt: Number(chat.updatedAt) || now(),
+
+        messages
+
+    };
+
+}
+
 
 function loadChats() {
 
@@ -414,30 +513,20 @@ function loadChats() {
 
     State.chats = Array.isArray(saved)
 
-        ? saved.filter(chat =>
-
-            chat &&
-            typeof chat.id === "string" &&
-            Array.isArray(chat.messages)
-
-        )
+        ? saved.map(normalizeChat).filter(Boolean)
 
         : [];
 
-    State.chats.forEach(chat => {
+    try {
 
-        chat.messages = chat.messages.filter(message =>
+        State.activeChatId =
+            localStorage.getItem(CONFIG.STORAGE.ACTIVE);
 
-            message &&
-            typeof message.id === "string" &&
-            ["user", "assistant"].includes(message.role)
+    } catch {
 
-        );
+        State.activeChatId = null;
 
-    });
-
-    State.activeChatId =
-        localStorage.getItem(CONFIG.STORAGE.ACTIVE);
+    }
 
     if (!getActiveChat()) {
 
@@ -449,7 +538,7 @@ function loadChats() {
 
     if (State.activeChatId) {
 
-        openChat(State.activeChatId);
+        openChat(State.activeChatId, false);
 
     } else {
 
@@ -460,13 +549,74 @@ function loadChats() {
 }
 
 
+function saveStorage() {
+
+    try {
+
+        // Avoid storing huge generated image data in localStorage.
+        // Conversation text and metadata remain persistent.
+
+        const compact = State.chats.map(chat => ({
+
+            ...chat,
+
+            messages: chat.messages.map(message => {
+
+                const copy = { ...message };
+
+                if (
+                    typeof copy.image === "string" &&
+                    copy.image.startsWith("data:")
+                ) {
+
+                    delete copy.image;
+
+                    copy.imageUnavailable = true;
+
+                }
+
+                return copy;
+
+            })
+
+        }));
+
+        localStorage.setItem(
+            CONFIG.STORAGE.CHATS,
+            JSON.stringify(compact)
+        );
+
+        localStorage.setItem(
+            CONFIG.STORAGE.ACTIVE,
+            State.activeChatId || ""
+        );
+
+        return true;
+
+    } catch (error) {
+
+        console.error("ChatAUR save error:", error);
+
+        notify("Unable to save chat history.");
+
+        return false;
+
+    }
+
+}
+
+
+/* ================================================================
+   07. CHAT MANAGEMENT
+   ================================================================ */
+
 function createChat() {
 
     if (State.isSending) {
 
         notify("Please wait for the current response.");
 
-        return;
+        return null;
 
     }
 
@@ -496,15 +646,17 @@ function createChat() {
 
     showWelcome();
 
+    clearAttachments();
+
     if (DOM.input) {
 
         DOM.input.value = "";
 
+        DOM.input.style.height = "auto";
+
         DOM.input.focus();
 
     }
-
-    clearAttachments();
 
     updateSendButton();
 
@@ -534,7 +686,7 @@ function updateChat(chat) {
 
 function renameChatFromMessage(chat) {
 
-    if (!chat || !chat.messages.length) return;
+    if (!chat) return;
 
     const firstUser = chat.messages.find(
         message => message.role === "user"
@@ -561,16 +713,16 @@ function renameChat(id) {
 
     if (!chat) return;
 
-    const name = prompt(
+    const value = prompt(
         "Enter a new conversation name:",
         chat.title
     );
 
-    if (name === null) return;
+    if (value === null) return;
 
-    const cleanName = name.trim();
+    const title = value.trim();
 
-    if (!cleanName) {
+    if (!title) {
 
         notify("Conversation name cannot be empty.");
 
@@ -578,7 +730,10 @@ function renameChat(id) {
 
     }
 
-    chat.title = cleanName.slice(0, 80);
+    chat.title = title.slice(
+        0,
+        CONFIG.MAX_TITLE_LENGTH
+    );
 
     updateChat(chat);
 
@@ -611,6 +766,15 @@ function deleteChat(id) {
 
         State.pendingEdit = null;
 
+        if (
+            State.isSending &&
+            State.currentRequestChatId === id
+        ) {
+
+            cancelRequest();
+
+        }
+
         showWelcome();
 
     }
@@ -624,9 +788,54 @@ function deleteChat(id) {
 }
 
 
-/* ============================================================
-   07. SIDEBAR HISTORY
-   ============================================================ */
+function addMessageToChat(chat, role, content, extra = {}) {
+
+    if (!chat) return null;
+
+    const message = {
+
+        id: createId(),
+
+        role,
+
+        content: String(content || ""),
+
+        timestamp: now(),
+
+        ...extra
+
+    };
+
+    chat.messages.push(message);
+
+    if (role === "user") {
+
+        renameChatFromMessage(chat);
+
+    }
+
+    chat.updatedAt = now();
+
+    saveStorage();
+
+    renderHistory();
+
+    if (State.activeChatId === chat.id) {
+
+        hideWelcome();
+
+        renderMessage(message);
+
+    }
+
+    return message;
+
+}
+
+
+/* ================================================================
+   08. SIDEBAR HISTORY
+   ================================================================ */
 
 function createHistoryAction(icon, title, callback) {
 
@@ -657,19 +866,26 @@ function createHistoryAction(icon, title, callback) {
 
 function renderHistory() {
 
-    if (!DOM.chatHistory) return;
+    if (!DOM.history) return;
 
-    DOM.chatHistory.innerHTML = "";
+    DOM.history.innerHTML = "";
 
     if (!State.chats.length) {
 
-        const empty = createEmptyHistory();
+        const empty = document.createElement("div");
 
-        DOM.chatHistory.appendChild(empty);
+        empty.className = "empty-history";
+
+        empty.textContent =
+            "Your conversations will appear here.";
+
+        DOM.history.appendChild(empty);
 
         return;
 
     }
+
+    const fragment = document.createDocumentFragment();
 
     State.chats.forEach(chat => {
 
@@ -682,7 +898,7 @@ function renderHistory() {
             chat.id === State.activeChatId
         );
 
-        item.setAttribute("data-chat-id", chat.id);
+        item.dataset.chatId = chat.id;
 
         const title = document.createElement("span");
 
@@ -698,22 +914,34 @@ function renderHistory() {
         actions.className = "history-item-actions";
 
         actions.appendChild(
+
             createHistoryAction(
                 "edit",
                 "Rename conversation",
                 () => renameChat(chat.id)
             )
+
         );
 
         actions.appendChild(
+
             createHistoryAction(
                 "delete",
                 "Delete conversation",
                 () => deleteChat(chat.id)
             )
+
         );
 
         item.addEventListener("click", () => {
+
+            if (State.isSending) {
+
+                notify("Please wait for the current response.");
+
+                return;
+
+            }
 
             openChat(chat.id);
 
@@ -723,30 +951,18 @@ function renderHistory() {
 
         item.append(title, actions);
 
-        DOM.chatHistory.appendChild(item);
+        fragment.appendChild(item);
 
     });
 
-}
-
-
-function createEmptyHistory() {
-
-    const div = document.createElement("div");
-
-    div.className = "empty-history";
-
-    div.textContent =
-        "Your conversations will appear here.";
-
-    return div;
+    DOM.history.appendChild(fragment);
 
 }
 
 
-/* ============================================================
-   08. WELCOME SCREEN
-   ============================================================ */
+/* ================================================================
+   09. WELCOME AND CHAT VIEW
+   ================================================================ */
 
 function showWelcome() {
 
@@ -786,7 +1002,7 @@ function hideWelcome() {
 }
 
 
-function openChat(id) {
+function openChat(id, shouldScroll = true) {
 
     const chat = State.chats.find(
         item => item.id === id
@@ -812,48 +1028,52 @@ function openChat(id) {
 
     renderHistory();
 
-    scrollToBottom();
+    if (shouldScroll) {
+
+        scrollToBottom();
+
+    }
 
 }
 
 
-/* ============================================================
-   09. MESSAGE CONTENT RENDERING
-   ============================================================ */
+/* ================================================================
+   10. SAFE MESSAGE RENDERING
+   ================================================================ */
 
-function renderSafeText(container, content) {
+function appendFormattedText(container, content) {
 
     const text = String(content || "");
 
-    const segments = text.split(
+    const parts = text.split(
         /```([\w-]*)\n?([\s\S]*?)```/g
     );
 
-    for (let i = 0; i < segments.length; i += 3) {
+    for (let i = 0; i < parts.length; i += 3) {
 
-        const ordinary = segments[i];
+        const ordinary = parts[i];
 
         if (ordinary) {
 
-            const paragraph = document.createElement("div");
+            const block = document.createElement("div");
 
-            paragraph.className = "message-text";
+            block.className = "message-text";
 
-            paragraph.textContent = ordinary;
+            block.textContent = ordinary;
 
-            container.appendChild(paragraph);
+            container.appendChild(block);
 
         }
 
-        if (i + 1 < segments.length) {
+        if (i + 1 < parts.length) {
 
             const pre = document.createElement("pre");
 
             const code = document.createElement("code");
 
-            code.className = segments[i + 1] || "";
+            code.className = parts[i + 1] || "";
 
-            code.textContent = segments[i + 2] || "";
+            code.textContent = parts[i + 2] || "";
 
             pre.appendChild(code);
 
@@ -866,17 +1086,115 @@ function renderSafeText(container, content) {
 }
 
 
-/* ============================================================
-   10. MESSAGE ACTION BUTTONS
-   ============================================================ */
+function renderMessage(message, animate = true) {
 
-function makeActionButton(icon, title, callback, extraClass = "") {
+    if (!DOM.messages) return null;
+
+    const wrapper = document.createElement("article");
+
+    wrapper.className = `message ${message.role}`;
+
+    wrapper.dataset.messageId = message.id;
+
+    if (!animate) {
+
+        wrapper.style.animation = "none";
+
+    }
+
+    const content = document.createElement("div");
+
+    content.className = "message-content";
+
+    if (message.image) {
+
+        const image = document.createElement("img");
+
+        image.src = message.image;
+
+        image.alt = "Generated image";
+
+        image.loading = "lazy";
+
+        image.decoding = "async";
+
+        image.className = "generated-image";
+
+        image.addEventListener("click", () => {
+
+            const link = document.createElement("a");
+
+            link.href = message.image;
+
+            link.target = "_blank";
+
+            link.rel = "noopener noreferrer";
+
+            link.click();
+
+        });
+
+        content.appendChild(image);
+
+    }
+
+    if (message.imageUnavailable) {
+
+        const notice = document.createElement("p");
+
+        notice.className = "image-unavailable";
+
+        notice.textContent =
+            "This generated image was not saved in browser storage.";
+
+        content.appendChild(notice);
+
+    }
+
+    if (message.content) {
+
+        appendFormattedText(content, message.content);
+
+    }
+
+    wrapper.appendChild(content);
+
+    if (!message.loading) {
+
+        addMessageActions(wrapper, message);
+
+    }
+
+    DOM.messages.appendChild(wrapper);
+
+    if (animate) {
+
+        scrollToBottom();
+
+    }
+
+    return wrapper;
+
+}
+
+
+/* ================================================================
+   11. MESSAGE ACTIONS
+   ================================================================ */
+
+function makeActionButton(
+    icon,
+    title,
+    callback,
+    extraClass = ""
+) {
 
     const button = document.createElement("button");
 
     button.type = "button";
 
-    button.className = `message-action-btn ${extraClass}`.trim();
+    button.className =
+        `message-action-btn ${extraClass}`.trim();
 
     button.title = title;
 
@@ -914,13 +1232,12 @@ function addMessageActions(wrapper, message) {
             makeActionButton(
                 "copy",
                 "Copy message",
-                () => copyText(message.content || "")
+                () => copyText(message.content)
             )
 
         );
 
     }
-
 
     if (message.role === "assistant") {
 
@@ -929,7 +1246,7 @@ function addMessageActions(wrapper, message) {
             makeActionButton(
                 "copy",
                 "Copy response",
-                () => copyText(message.content || "")
+                () => copyText(message.content)
             )
 
         );
@@ -977,151 +1294,9 @@ function addMessageActions(wrapper, message) {
 }
 
 
-/* ============================================================
-   11. MESSAGE RENDERING
-   ============================================================ */
-
-function renderMessage(message, animate = true) {
-
-    const wrapper = document.createElement("article");
-
-    wrapper.className = `message ${message.role}`;
-
-    wrapper.dataset.messageId = message.id;
-
-    if (!animate) {
-
-        wrapper.style.animation = "none";
-
-    }
-
-    const content = document.createElement("div");
-
-    content.className = "message-content";
-
-    if (message.image) {
-
-        const image = document.createElement("img");
-
-        image.src = message.image;
-
-        image.alt = "Generated image";
-
-        image.loading = "lazy";
-
-        image.className = "generated-image";
-
-        image.addEventListener("click", () => {
-
-            const link = document.createElement("a");
-
-            link.href = message.image;
-
-            link.target = "_blank";
-
-            link.rel = "noopener noreferrer";
-
-            link.click();
-
-        });
-
-        content.appendChild(image);
-
-    }
-
-    if (message.content) {
-
-        renderSafeText(content, message.content);
-
-    }
-
-    wrapper.appendChild(content);
-
-    if (!message.loading) {
-
-        addMessageActions(wrapper, message);
-
-    }
-
-    DOM.messages.appendChild(wrapper);
-
-    if (animate) {
-
-        scrollToBottom();
-
-    }
-
-    return wrapper;
-
-}
-
-
-/* ============================================================
-   12. ADD MESSAGE
-   ============================================================ */
-
-function addMessageToChat(chat, role, content, extra = {}) {
-
-    if (!chat) return null;
-
-    const message = {
-
-        id: createId(),
-
-        role,
-
-        content: String(content || ""),
-
-        timestamp: now(),
-
-        ...extra
-
-    };
-
-    chat.messages.push(message);
-
-    if (role === "user") {
-
-        renameChatFromMessage(chat);
-
-    }
-
-    chat.updatedAt = now();
-
-    saveStorage();
-
-    renderHistory();
-
-    if (State.activeChatId === chat.id) {
-
-        hideWelcome();
-
-        renderMessage(message);
-
-    }
-
-    return message;
-
-}
-
-
-function addMessage(role, content, extra = {}) {
-
-    const chat = getActiveChat() || createChat();
-
-    return addMessageToChat(
-        chat,
-        role,
-        content,
-        extra
-    );
-
-}
-
-
-/* ============================================================
-   13. TYPING INDICATOR
-   ============================================================ */
+/* ================================================================
+   12. TYPING INDICATOR
+   ================================================================ */
 
 function showTyping() {
 
@@ -1131,8 +1306,7 @@ function showTyping() {
 
     const wrapper = document.createElement("div");
 
-    wrapper.className =
-        "message assistant typing-message";
+    wrapper.className = "message assistant typing-message";
 
     wrapper.id = "typingIndicator";
 
@@ -1159,14 +1333,14 @@ function showTyping() {
 
 function hideTyping() {
 
-    $("typingIndicator")?.remove();
+    byId("typingIndicator")?.remove();
 
 }
 
 
-/* ============================================================
-   14. FILE READING
-   ============================================================ */
+/* ================================================================
+   13. FILE READING
+   ================================================================ */
 
 function readFileAsDataURL(file) {
 
@@ -1177,7 +1351,7 @@ function readFileAsDataURL(file) {
         reader.onload = () => resolve(reader.result);
 
         reader.onerror = () => reject(
-            new Error("Unable to read file.")
+            new Error("Unable to read image.")
         );
 
         reader.readAsDataURL(file);
@@ -1198,7 +1372,7 @@ function readFileAsText(file) {
         );
 
         reader.onerror = () => reject(
-            new Error("Unable to read text file.")
+            new Error("Unable to read document.")
         );
 
         reader.readAsText(file);
@@ -1208,9 +1382,9 @@ function readFileAsText(file) {
 }
 
 
-/* ============================================================
-   15. ADD ATTACHMENTS
-   ============================================================ */
+/* ================================================================
+   14. ATTACHMENTS
+   ================================================================ */
 
 async function addFiles(files) {
 
@@ -1220,13 +1394,15 @@ async function addFiles(files) {
 
         if (State.attachments.length >= CONFIG.MAX_FILES) {
 
-            notify(`Maximum ${CONFIG.MAX_FILES} files allowed.`);
+            notify(
+                `Maximum ${CONFIG.MAX_FILES} attachments allowed.`
+            );
 
             break;
 
         }
 
-        if (file.size > CONFIG.MAX_FILE_SIZE) {
+        if (file.size > CONFIG.MAX_IMAGE_SIZE) {
 
             notify(`${file.name} exceeds the 4 MB limit.`);
 
@@ -1234,20 +1410,31 @@ async function addFiles(files) {
 
         }
 
-        const isImage = file.type.startsWith("image/");
+        const extension = file.name
+            .split(".")
+            .pop()
+            .toLowerCase();
 
-        const isText = [
+        const isImage =
+            CONFIG.SUPPORTED_IMAGE_TYPES.includes(file.type);
 
-            "text/plain",
-            "text/csv"
-
-        ].includes(file.type) ||
-            /\.(txt|csv)$/i.test(file.name);
+        const isText =
+            CONFIG.SUPPORTED_TEXT_EXTENSIONS.includes(extension);
 
         if (!isImage && !isText) {
 
             notify(
-                `${file.name}: This format is not supported by the current frontend.`
+                `${file.name}: This file format is not supported.`
+            );
+
+            continue;
+
+        }
+
+        if (isText && file.size > CONFIG.MAX_TEXT_SIZE) {
+
+            notify(
+                `${file.name} exceeds the text file size limit.`
             );
 
             continue;
@@ -1262,7 +1449,7 @@ async function addFiles(files) {
 
                 name: file.name,
 
-                type: file.type || "application/octet-stream",
+                type: file.type || "text/plain",
 
                 size: file.size,
 
@@ -1305,11 +1492,11 @@ async function addFiles(files) {
 
 function renderAttachments() {
 
-    if (!DOM.attachmentPreview) return;
+    if (!DOM.preview) return;
 
-    DOM.attachmentPreview.innerHTML = "";
+    DOM.preview.innerHTML = "";
 
-    DOM.attachmentPreview.hidden =
+    DOM.preview.hidden =
         State.attachments.length === 0;
 
     State.attachments.forEach(file => {
@@ -1349,24 +1536,9 @@ function renderAttachments() {
 
         item.append(name, remove);
 
-        DOM.attachmentPreview.appendChild(item);
+        DOM.preview.appendChild(item);
 
     });
-
-}
-
-
-function clearAttachments() {
-
-    State.attachments = [];
-
-    renderAttachments();
-
-    if (DOM.fileInput) {
-
-        DOM.fileInput.value = "";
-
-    }
 
 }
 
@@ -1388,11 +1560,26 @@ function prepareAttachments() {
 }
 
 
-/* ============================================================
-   16. CHAT API
-   ============================================================ */
+function clearAttachments() {
 
-async function requestAI(message, attachments = [], history = []) {
+    State.attachments = [];
+
+    renderAttachments();
+
+    if (DOM.fileInput) {
+
+        DOM.fileInput.value = "";
+
+    }
+
+}
+
+
+/* ================================================================
+   15. API REQUEST ENGINE
+   ================================================================ */
+
+async function apiRequest(url, payload, options = {}) {
 
     const controller = new AbortController();
 
@@ -1408,7 +1595,7 @@ async function requestAI(message, attachments = [], history = []) {
 
     try {
 
-        const response = await fetch(CONFIG.API_URL, {
+        const response = await fetch(url, {
 
             method: "POST",
 
@@ -1418,19 +1605,11 @@ async function requestAI(message, attachments = [], history = []) {
 
             },
 
-            body: JSON.stringify({
+            body: JSON.stringify(payload),
 
-                message,
+            signal: controller.signal,
 
-                attachments,
-
-                history,
-
-                autoImage: true
-
-            }),
-
-            signal: controller.signal
+            cache: "no-store"
 
         });
 
@@ -1469,7 +1648,7 @@ async function requestAI(message, attachments = [], history = []) {
         if (error.name === "AbortError") {
 
             throw new Error(
-                "Request timed out. Please try again."
+                "Request cancelled or timed out."
             );
 
         }
@@ -1511,11 +1690,53 @@ async function requestAI(message, attachments = [], history = []) {
 }
 
 
-/* ============================================================
-   17. HISTORY BUILDER
-   ============================================================ */
+async function requestAI(message, attachments = [], history = []) {
+
+    return apiRequest(
+
+        CONFIG.API_CHAT,
+
+        {
+
+            message,
+
+            attachments,
+
+            history,
+
+            autoImage: true
+
+        }
+
+    );
+
+}
+
+
+async function requestImage(prompt) {
+
+    return apiRequest(
+
+        CONFIG.API_IMAGE,
+
+        {
+
+            prompt
+
+        }
+
+    );
+
+}
+
+
+/* ================================================================
+   16. CONVERSATION HISTORY BUILDER
+   ================================================================ */
 
 function buildHistory(chat, limit = CONFIG.MAX_HISTORY) {
+
+    if (!chat) return [];
 
     return chat.messages
 
@@ -1536,12 +1757,13 @@ function buildHistory(chat, limit = CONFIG.MAX_HISTORY) {
 
         }));
 
+
 }
 
 
-/* ============================================================
-   18. MAIN SEND FUNCTION
-   ============================================================ */
+/* ================================================================
+   17. SEND MESSAGE
+   ================================================================ */
 
 async function sendMessage(customMessage = null) {
 
@@ -1573,21 +1795,20 @@ async function sendMessage(customMessage = null) {
 
     }
 
+    if (!chat) return;
+
     const outgoingFiles = prepareAttachments();
 
     const outgoingMessage = message ||
         "Please analyze the attached file.";
 
-    // Editing is committed only when the user sends.
+    /* COMMIT EDIT */
+
     if (State.pendingEdit) {
 
         const pending = State.pendingEdit;
 
-        if (pending.chatId !== chat.id) {
-
-            State.pendingEdit = null;
-
-        } else {
+        if (pending.chatId === chat.id) {
 
             const index = chat.messages.findIndex(
                 item => item.id === pending.messageId
@@ -1599,9 +1820,9 @@ async function sendMessage(customMessage = null) {
 
             }
 
-            State.pendingEdit = null;
-
         }
+
+        State.pendingEdit = null;
 
     }
 
@@ -1652,6 +1873,8 @@ async function sendMessage(customMessage = null) {
 
     State.isSending = true;
 
+    State.currentRequestChatId = chatId;
+
     updateSendButton();
 
     showTyping();
@@ -1668,9 +1891,9 @@ async function sendMessage(customMessage = null) {
 
         );
 
-        hideTyping();
-
         if (requestNumber !== State.requestId) return;
+
+        hideTyping();
 
         const activeChat = State.chats.find(
             item => item.id === chatId
@@ -1688,7 +1911,11 @@ async function sendMessage(customMessage = null) {
 
                 result.reply || "Your image has been generated.",
 
-                { image: result.image }
+                {
+
+                    image: result.image
+
+                }
 
             );
 
@@ -1709,6 +1936,8 @@ async function sendMessage(customMessage = null) {
         notify("Response received.");
 
     } catch (error) {
+
+        if (requestNumber !== State.requestId) return;
 
         hideTyping();
 
@@ -1740,6 +1969,8 @@ async function sendMessage(customMessage = null) {
 
             State.isSending = false;
 
+            State.currentRequestChatId = null;
+
             hideTyping();
 
             updateSendButton();
@@ -1757,9 +1988,150 @@ async function sendMessage(customMessage = null) {
 }
 
 
-/* ============================================================
+/* ================================================================
+   18. IMAGE GENERATION MODE
+   ================================================================ */
+
+async function generateImageFromPrompt(prompt) {
+
+    if (State.isSending) return;
+
+    const cleanPrompt = String(prompt || "").trim();
+
+    if (!cleanPrompt) {
+
+        notify("Please enter an image description.");
+
+        return;
+
+    }
+
+    let chat = getActiveChat();
+
+    if (!chat) {
+
+        chat = createChat();
+
+    }
+
+    if (!chat) return;
+
+    const chatId = chat.id;
+
+    const requestNumber = ++State.requestId;
+
+    addMessageToChat(
+        chat,
+        "user",
+        cleanPrompt
+    );
+
+    State.lastRequest = {
+
+        message: cleanPrompt,
+
+        attachments: [],
+
+        chatId,
+
+        imageMode: true
+
+    };
+
+    State.isSending = true;
+
+    State.currentRequestChatId = chatId;
+
+    updateSendButton();
+
+    showTyping();
+
+    try {
+
+        const result = await requestImage(cleanPrompt);
+
+        if (requestNumber !== State.requestId) return;
+
+        hideTyping();
+
+        const activeChat = State.chats.find(
+            item => item.id === chatId
+        );
+
+        if (!activeChat) return;
+
+        if (!result.image) {
+
+            throw new Error("No image was returned.");
+
+        }
+
+        addMessageToChat(
+
+            activeChat,
+
+            "assistant",
+
+            result.reply || "Your image has been generated.",
+
+            {
+
+                image: result.image
+
+            }
+
+        );
+
+        notify("Image generated successfully.");
+
+    } catch (error) {
+
+        if (requestNumber !== State.requestId) return;
+
+        hideTyping();
+
+        const activeChat = State.chats.find(
+            item => item.id === chatId
+        );
+
+        if (activeChat) {
+
+            addMessageToChat(
+
+                activeChat,
+
+                "assistant",
+
+                `Image generation failed.\n\n${error.message}`
+
+            );
+
+        }
+
+        notify(error.message);
+
+    } finally {
+
+        if (requestNumber === State.requestId) {
+
+            State.isSending = false;
+
+            State.currentRequestChatId = null;
+
+            hideTyping();
+
+            updateSendButton();
+
+        }
+
+    }
+
+}
+
+
+/* ================================================================
    19. REGENERATE RESPONSE
-   ============================================================ */
+   ================================================================ */
 
 async function regenerateMessage(messageId) {
 
@@ -1819,18 +2191,19 @@ async function regenerateMessage(messageId) {
         .replace(/\n\nAttached: .+$/s, "")
         .trim();
 
-    // Remove the old answer and everything after it.
-    chat.messages = chat.messages.slice(0, userIndex + 1);
-
-    updateChat(chat);
-
-    openChat(chat.id);
-
     const chatId = chat.id;
 
     const requestNumber = ++State.requestId;
 
+    chat.messages = chat.messages.slice(0, userIndex + 1);
+
+    updateChat(chat);
+
+    openChat(chatId);
+
     State.isSending = true;
+
+    State.currentRequestChatId = chatId;
 
     updateSendButton();
 
@@ -1839,14 +2212,18 @@ async function regenerateMessage(messageId) {
     try {
 
         const result = await requestAI(
+
             prompt,
+
             [],
+
             history
+
         );
 
-        hideTyping();
-
         if (requestNumber !== State.requestId) return;
+
+        hideTyping();
 
         const activeChat = State.chats.find(
             item => item.id === chatId
@@ -1873,6 +2250,8 @@ async function regenerateMessage(messageId) {
         notify("Response regenerated.");
 
     } catch (error) {
+
+        if (requestNumber !== State.requestId) return;
 
         hideTyping();
 
@@ -1902,6 +2281,8 @@ async function regenerateMessage(messageId) {
 
             State.isSending = false;
 
+            State.currentRequestChatId = null;
+
             hideTyping();
 
             updateSendButton();
@@ -1913,9 +2294,9 @@ async function regenerateMessage(messageId) {
 }
 
 
-/* ============================================================
-   20. EDIT USER MESSAGE
-   ============================================================ */
+/* ================================================================
+   20. EDIT MESSAGE
+   ================================================================ */
 
 function editMessage(id) {
 
@@ -1945,19 +2326,14 @@ function editMessage(id) {
 
     };
 
+    if (!DOM.input) return;
+
     DOM.input.value = message.content
         .replace(/\n\nAttached: .+$/s, "");
 
     DOM.input.focus();
 
-    DOM.input.style.height = "auto";
-
-    DOM.input.style.height =
-
-        Math.min(
-            DOM.input.scrollHeight,
-            CONFIG.MAX_INPUT_HEIGHT
-        ) + "px";
+    updateInputHeight();
 
     updateSendButton();
 
@@ -1966,9 +2342,9 @@ function editMessage(id) {
 }
 
 
-/* ============================================================
-   21. RESPONSE FEEDBACK
-   ============================================================ */
+/* ================================================================
+   21. FEEDBACK
+   ================================================================ */
 
 function rateMessage(id, rating) {
 
@@ -1988,13 +2364,15 @@ function rateMessage(id, rating) {
 
     saveStorage();
 
-    const wrapper = DOM.messages.querySelector(
+    const wrapper = DOM.messages?.querySelector(
         `[data-message-id="${CSS.escape(id)}"]`
     );
 
     if (!wrapper) return;
 
-    const buttons = wrapper.querySelectorAll(".feedback-btn");
+    const buttons = wrapper.querySelectorAll(
+        ".feedback-btn"
+    );
 
     buttons.forEach(button => {
 
@@ -2008,20 +2386,14 @@ function rateMessage(id, rating) {
 
     });
 
-    notify(
-        message.feedback === "like"
-            ? "Thanks for your feedback."
-            : message.feedback === "dislike"
-                ? "Thanks for your feedback."
-                : "Feedback removed."
-    );
+    notify("Thanks for your feedback.");
 
 }
 
 
-/* ============================================================
-   22. SEND BUTTON STATE
-   ============================================================ */
+/* ================================================================
+   22. SEND BUTTON
+   ================================================================ */
 
 function updateSendButton() {
 
@@ -2049,23 +2421,29 @@ function updateSendButton() {
 }
 
 
-/* ============================================================
-   23. COPY TO CLIPBOARD
-   ============================================================ */
+/* ================================================================
+   23. CLIPBOARD
+   ================================================================ */
 
 async function copyText(text) {
 
     try {
 
-        if (navigator.clipboard && window.isSecureContext) {
+        if (
+            navigator.clipboard &&
+            window.isSecureContext
+        ) {
 
-            await navigator.clipboard.writeText(text);
+            await navigator.clipboard.writeText(
+                String(text || "")
+            );
 
         } else {
 
-            const textarea = document.createElement("textarea");
+            const textarea =
+                document.createElement("textarea");
 
-            textarea.value = text;
+            textarea.value = String(text || "");
 
             textarea.style.position = "fixed";
 
@@ -2075,7 +2453,8 @@ async function copyText(text) {
 
             textarea.select();
 
-            const copied = document.execCommand("copy");
+            const copied =
+                document.execCommand("copy");
 
             textarea.remove();
 
@@ -2091,7 +2470,7 @@ async function copyText(text) {
 
     } catch (error) {
 
-        console.error("Copy error:", error);
+        console.error(error);
 
         notify("Unable to copy text.");
 
@@ -2100,29 +2479,29 @@ async function copyText(text) {
 }
 
 
-/* ============================================================
-   24. THEME AND LOGO SWITCHING
-   ============================================================ */
+/* ================================================================
+   24. THEME MANAGEMENT
+   ================================================================ */
 
 function updateThemeLogos(theme) {
 
     const dark = theme === "dark";
 
-    const logoImages = document.querySelectorAll(
-
-        'img[src*="logo-light.png"], img[src*="logo-dark.png"], img[data-theme-logo]'
-
+    const images = $$(
+        'img[data-theme-logo], img[src*="logo-light"], img[src*="logo-dark"]'
     );
 
-    logoImages.forEach(image => {
+    images.forEach(image => {
 
-        const lightPath =
-            image.dataset.lightLogo || CONFIG.LOGOS.LIGHT;
+        const light =
+            image.dataset.lightLogo ||
+            CONFIG.LOGOS.LIGHT;
 
-        const darkPath =
-            image.dataset.darkLogo || CONFIG.LOGOS.DARK;
+        const darkLogo =
+            image.dataset.darkLogo ||
+            CONFIG.LOGOS.DARK;
 
-        image.src = dark ? darkPath : lightPath;
+        image.src = dark ? darkLogo : light;
 
     });
 
@@ -2133,62 +2512,36 @@ function applyTheme(theme) {
 
     const dark = theme === "dark";
 
-    document.body.classList.toggle("dark-theme", dark);
+    document.body.classList.toggle(
+        "dark-theme",
+        dark
+    );
 
-    try {
+    document.documentElement.style.colorScheme =
+        dark ? "dark" : "light";
 
-        localStorage.setItem(
-
-            CONFIG.STORAGE.THEME,
-
-            dark ? "dark" : "light"
-
-        );
-
-    } catch (error) {
-
-        console.error("Theme storage error:", error);
-
-    }
+    safeStorageWrite(
+        CONFIG.STORAGE.THEME,
+        dark ? "dark" : "light"
+    );
 
     updateThemeLogos(dark ? "dark" : "light");
 
-    if (DOM.theme) {
+    const label = dark
+        ? "Switch to light theme"
+        : "Switch to dark theme";
 
-        DOM.theme.setAttribute(
+    DOM.theme?.setAttribute("aria-label", label);
 
-            "aria-label",
-
-            dark
-                ? "Switch to light theme"
-                : "Switch to dark theme"
-
-        );
-
-    }
-
-    if (DOM.settingsTheme) {
-
-        DOM.settingsTheme.setAttribute(
-
-            "aria-label",
-
-            dark
-                ? "Switch to light theme"
-                : "Switch to dark theme"
-
-        );
-
-    }
+    DOM.settingsTheme?.setAttribute("aria-label", label);
 
 }
 
 
 function toggleTheme() {
 
-    const dark = document.body.classList.contains(
-        "dark-theme"
-    );
+    const dark =
+        document.body.classList.contains("dark-theme");
 
     applyTheme(dark ? "light" : "dark");
 
@@ -2205,9 +2558,9 @@ function initializeTheme() {
             CONFIG.STORAGE.THEME
         ) || "light";
 
-    } catch (error) {
+    } catch {
 
-        console.error(error);
+        saved = "light";
 
     }
 
@@ -2216,9 +2569,9 @@ function initializeTheme() {
 }
 
 
-/* ============================================================
-   25. MOBILE SIDEBAR
-   ============================================================ */
+/* ================================================================
+   25. SIDEBAR
+   ================================================================ */
 
 function openSidebar() {
 
@@ -2242,9 +2595,9 @@ function closeSidebar() {
 }
 
 
-/* ============================================================
+/* ================================================================
    26. MODALS
-   ============================================================ */
+   ================================================================ */
 
 function openModal(modal) {
 
@@ -2276,21 +2629,22 @@ function closeModal(modal) {
 
 function closeAllModals() {
 
-    document.querySelectorAll(".modal-backdrop").forEach(
-        modal => closeModal(modal)
-    );
+    $$(".modal-backdrop").forEach(modal => {
+
+        closeModal(modal);
+
+    });
 
 }
 
 
-/* ============================================================
+/* ================================================================
    27. VOICE INPUT
-   ============================================================ */
+   ================================================================ */
 
 function initializeVoice() {
 
     const SpeechRecognition =
-
         window.SpeechRecognition ||
         window.webkitSpeechRecognition;
 
@@ -2332,13 +2686,9 @@ function initializeVoice() {
         let transcript = "";
 
         for (
-
             let i = event.resultIndex;
-
             i < event.results.length;
-
             i++
-
         ) {
 
             transcript +=
@@ -2346,11 +2696,15 @@ function initializeVoice() {
 
         }
 
-        DOM.input.value = transcript;
+        if (DOM.input) {
 
-        updateInputHeight();
+            DOM.input.value = transcript;
 
-        updateSendButton();
+            updateInputHeight();
+
+            updateSendButton();
+
+        }
 
     };
 
@@ -2387,28 +2741,28 @@ function toggleVoice() {
 
         State.recognition.stop();
 
-    } else {
+        return;
 
-        try {
+    }
 
-            State.recognition.start();
+    try {
 
-        } catch (error) {
+        State.recognition.start();
 
-            console.error(error);
+    } catch (error) {
 
-            notify("Voice input is already active.");
+        console.error(error);
 
-        }
+        notify("Voice input is already active.");
 
     }
 
 }
 
 
-/* ============================================================
+/* ================================================================
    28. INPUT RESIZING
-   ============================================================ */
+   ================================================================ */
 
 function updateInputHeight() {
 
@@ -2416,19 +2770,20 @@ function updateInputHeight() {
 
     DOM.input.style.height = "auto";
 
-    DOM.input.style.height =
+    DOM.input.style.height = Math.min(
 
-        Math.min(
-            DOM.input.scrollHeight,
-            CONFIG.MAX_INPUT_HEIGHT
-        ) + "px";
+        DOM.input.scrollHeight,
+
+        CONFIG.MAX_INPUT_HEIGHT
+
+    ) + "px";
 
 }
 
 
-/* ============================================================
+/* ================================================================
    29. SEARCH CONVERSATIONS
-   ============================================================ */
+   ================================================================ */
 
 function searchChats() {
 
@@ -2480,7 +2835,7 @@ function searchChats() {
 
     }
 
-    const choice = results.map((chat, index) =>
+    const choices = results.map((chat, index) =>
 
         `${index + 1}. ${chat.title}`
 
@@ -2488,7 +2843,7 @@ function searchChats() {
 
     const answer = prompt(
 
-        `Found ${results.length} conversations:\n\n${choice}\n\nEnter a number:`
+        `Found ${results.length} conversations:\n\n${choices}\n\nEnter a number:`
 
     );
 
@@ -2511,9 +2866,9 @@ function searchChats() {
 }
 
 
-/* ============================================================
+/* ================================================================
    30. SHARE CONVERSATION
-   ============================================================ */
+   ================================================================ */
 
 async function shareConversation() {
 
@@ -2572,25 +2927,28 @@ async function shareConversation() {
 }
 
 
-/* ============================================================
+/* ================================================================
    31. PWA INSTALLATION
-   ============================================================ */
+   ================================================================ */
 
-window.addEventListener("beforeinstallprompt", event => {
+window.addEventListener(
+    "beforeinstallprompt",
+    event => {
 
-    event.preventDefault();
+        event.preventDefault();
 
-    State.installPrompt = event;
+        State.installPrompt = event;
 
-    if (DOM.install) {
+        if (DOM.install) {
 
-        DOM.install.disabled = false;
+            DOM.install.disabled = false;
 
-        DOM.install.textContent = "Install";
+            DOM.install.textContent = "Install";
+
+        }
 
     }
-
-});
+);
 
 
 async function installApp() {
@@ -2598,22 +2956,37 @@ async function installApp() {
     if (!State.installPrompt) {
 
         notify(
-            "Installation is unavailable. Use your browser's Install App option."
+            "Use your browser's Install App option to install ChatAUR."
         );
 
         return;
 
     }
 
-    State.installPrompt.prompt();
+    try {
 
-    const result = await State.installPrompt.userChoice;
+        State.installPrompt.prompt();
 
-    State.installPrompt = null;
+        const result =
+            await State.installPrompt.userChoice;
 
-    if (result.outcome === "accepted") {
+        State.installPrompt = null;
 
-        notify("ChatAUR installation started.");
+        if (result.outcome === "accepted") {
+
+            notify("ChatAUR installation started.");
+
+        } else {
+
+            notify("Installation was cancelled.");
+
+        }
+
+    } catch (error) {
+
+        console.error(error);
+
+        notify("Unable to start installation.");
 
     }
 
@@ -2627,9 +3000,9 @@ window.addEventListener("appinstalled", () => {
 });
 
 
-/* ============================================================
-   32. MODAL AND TOOL PROMPTS
-   ============================================================ */
+/* ================================================================
+   32. PROMPT INSERTION
+   ================================================================ */
 
 function insertPrompt(promptText) {
 
@@ -2648,19 +3021,89 @@ function insertPrompt(promptText) {
 }
 
 
-/* ============================================================
-   33. KEYBOARD SHORTCUTS
-   ============================================================ */
+/* ================================================================
+   33. MODEL SELECTOR
+   ================================================================ */
+
+function initializeModelSelector() {
+
+    if (!DOM.model || !DOM.modelDropdown) return;
+
+    DOM.model.addEventListener("click", event => {
+
+        event.stopPropagation();
+
+        DOM.modelDropdown.classList.toggle("open");
+
+    });
+
+    $$(".model-option").forEach(option => {
+
+        option.addEventListener("click", () => {
+
+            $$(".model-option").forEach(item => {
+
+                item.classList.remove("active");
+
+            });
+
+            option.classList.add("active");
+
+            State.selectedModel =
+                option.dataset.model || null;
+
+            DOM.modelDropdown.classList.remove("open");
+
+            notify("Model selection updated.");
+
+        });
+
+    });
+
+}
+
+
+/* ================================================================
+   34. REQUEST CANCELLATION
+   ================================================================ */
+
+function cancelRequest() {
+
+    if (State.abortController) {
+
+        State.abortController.abort();
+
+    }
+
+    State.requestId++;
+
+    State.abortController = null;
+
+    State.isSending = false;
+
+    State.currentRequestChatId = null;
+
+    hideTyping();
+
+    updateSendButton();
+
+    notify("Request cancelled.");
+
+}
+
+
+/* ================================================================
+   35. KEYBOARD SHORTCUTS
+   ================================================================ */
 
 document.addEventListener("keydown", event => {
 
-    const modifier = event.ctrlKey || event.metaKey;
+    const modifier =
+        event.ctrlKey || event.metaKey;
 
     if (
-
         modifier &&
         event.key.toLowerCase() === "k"
-
     ) {
 
         event.preventDefault();
@@ -2670,10 +3113,8 @@ document.addEventListener("keydown", event => {
     }
 
     if (
-
         modifier &&
         event.key.toLowerCase() === "f"
-
     ) {
 
         event.preventDefault();
@@ -2688,6 +3129,8 @@ document.addEventListener("keydown", event => {
 
         closeAllModals();
 
+        DOM.modelDropdown?.classList.remove("open");
+
         if (State.isRecording) {
 
             State.recognition?.stop();
@@ -2699,14 +3142,13 @@ document.addEventListener("keydown", event => {
 });
 
 
-/* ============================================================
-   34. EVENT LISTENERS
-   ============================================================ */
+/* ================================================================
+   36. EVENT LISTENERS
+   ================================================================ */
 
 function initializeEvents() {
 
-
-    // SEND MESSAGE
+    /* SEND */
 
     DOM.send?.addEventListener("click", () => {
 
@@ -2715,7 +3157,7 @@ function initializeEvents() {
     });
 
 
-    // INPUT
+    /* INPUT */
 
     DOM.input?.addEventListener("input", () => {
 
@@ -2726,7 +3168,7 @@ function initializeEvents() {
     });
 
 
-    // ENTER TO SEND
+    /* ENTER TO SEND */
 
     DOM.input?.addEventListener("keydown", event => {
 
@@ -2747,7 +3189,7 @@ function initializeEvents() {
     });
 
 
-    // NEW CHAT
+    /* NEW CHAT */
 
     DOM.newChat?.addEventListener("click", () => {
 
@@ -2756,23 +3198,35 @@ function initializeEvents() {
     });
 
 
-    // SIDEBAR
+    /* SIDEBAR */
 
     DOM.menu?.addEventListener("click", openSidebar);
 
-    DOM.closeSidebar?.addEventListener("click", closeSidebar);
+    DOM.closeSidebar?.addEventListener(
+        "click",
+        closeSidebar
+    );
 
-    DOM.overlay?.addEventListener("click", closeSidebar);
+    DOM.overlay?.addEventListener(
+        "click",
+        closeSidebar
+    );
 
 
-    // THEME
+    /* THEME */
 
-    DOM.theme?.addEventListener("click", toggleTheme);
+    DOM.theme?.addEventListener(
+        "click",
+        toggleTheme
+    );
 
-    DOM.settingsTheme?.addEventListener("click", toggleTheme);
+    DOM.settingsTheme?.addEventListener(
+        "click",
+        toggleTheme
+    );
 
 
-    // ATTACHMENTS
+    /* ATTACHMENTS */
 
     DOM.attach?.addEventListener("click", () => {
 
@@ -2780,29 +3234,43 @@ function initializeEvents() {
 
     });
 
-    DOM.fileInput?.addEventListener("change", async event => {
+    DOM.fileInput?.addEventListener(
+        "change",
+        async event => {
 
-        await addFiles(event.target.files);
+            await addFiles(event.target.files);
 
-    });
+            event.target.value = "";
 
-
-    // VOICE
-
-    DOM.voice?.addEventListener("click", toggleVoice);
-
-
-    // SEARCH
-
-    DOM.searchChats?.addEventListener("click", searchChats);
+        }
+    );
 
 
-    // SHARE
+    /* VOICE */
 
-    DOM.share?.addEventListener("click", shareConversation);
+    DOM.voice?.addEventListener(
+        "click",
+        toggleVoice
+    );
 
 
-    // TOOLS MODAL
+    /* SEARCH */
+
+    DOM.search?.addEventListener(
+        "click",
+        searchChats
+    );
+
+
+    /* SHARE */
+
+    DOM.share?.addEventListener(
+        "click",
+        shareConversation
+    );
+
+
+    /* TOOLS */
 
     DOM.tools?.addEventListener("click", () => {
 
@@ -2817,7 +3285,7 @@ function initializeEvents() {
     });
 
 
-    // SETTINGS
+    /* SETTINGS */
 
     DOM.settings?.addEventListener("click", () => {
 
@@ -2826,57 +3294,37 @@ function initializeEvents() {
     });
 
 
-    // PWA
+    /* INSTALL */
 
-    DOM.install?.addEventListener("click", installApp);
-
-
-    // MODEL SELECTOR
-
-    DOM.modelSelector?.addEventListener("click", () => {
-
-        DOM.modelDropdown?.classList.toggle("open");
-
-    });
+    DOM.install?.addEventListener(
+        "click",
+        installApp
+    );
 
 
-    // MODEL OPTIONS
+    /* MODEL */
 
-    document.querySelectorAll(".model-option").forEach(option => {
-
-        option.addEventListener("click", () => {
-
-            document.querySelectorAll(".model-option").forEach(item => {
-
-                item.classList.remove("active");
-
-            });
-
-            option.classList.add("active");
-
-            DOM.modelDropdown?.classList.remove("open");
-
-        });
-
-    });
+    initializeModelSelector();
 
 
-    // MODAL CLOSE BUTTONS
+    /* MODAL CLOSE */
 
-    document.querySelectorAll("[data-close]").forEach(button => {
+    $$("[data-close]").forEach(button => {
 
         button.addEventListener("click", () => {
 
-            closeModal($(button.dataset.close));
+            closeModal(
+                byId(button.dataset.close)
+            );
 
         });
 
     });
 
 
-    // CLOSE MODAL BY BACKDROP
+    /* BACKDROP */
 
-    document.querySelectorAll(".modal-backdrop").forEach(modal => {
+    $$(".modal-backdrop").forEach(modal => {
 
         modal.addEventListener("click", event => {
 
@@ -2891,20 +3339,22 @@ function initializeEvents() {
     });
 
 
-    // PROMPT CARDS
+    /* PROMPT CARDS */
 
-    document.querySelectorAll("[data-prompt]").forEach(button => {
+    $$("[data-prompt]").forEach(button => {
 
         button.addEventListener("click", () => {
 
-            insertPrompt(button.dataset.prompt || "");
+            insertPrompt(
+                button.dataset.prompt || ""
+            );
 
         });
 
     });
 
 
-    // PROFILE
+    /* PROFILE */
 
     DOM.profile?.addEventListener("click", () => {
 
@@ -2913,7 +3363,7 @@ function initializeEvents() {
     });
 
 
-    // ONLINE / OFFLINE
+    /* CONNECTION */
 
     window.addEventListener("online", () => {
 
@@ -2932,14 +3382,12 @@ function initializeEvents() {
     });
 
 
-    // CLOSE MODEL DROPDOWN
+    /* CLOSE DROPDOWN */
 
     document.addEventListener("click", event => {
 
         if (
-
             !event.target.closest(".model-selector-wrapper")
-
         ) {
 
             DOM.modelDropdown?.classList.remove("open");
@@ -2949,7 +3397,7 @@ function initializeEvents() {
     });
 
 
-    // DRAG AND DROP ATTACHMENTS
+    /* DRAG AND DROP */
 
     if (DOM.chatArea) {
 
@@ -2959,58 +3407,172 @@ function initializeEvents() {
 
         });
 
-        DOM.chatArea.addEventListener("drop", async event => {
+        DOM.chatArea.addEventListener(
+            "drop",
+            async event => {
 
-            event.preventDefault();
+                event.preventDefault();
 
-            await addFiles(event.dataTransfer.files);
+                await addFiles(event.dataTransfer.files);
 
-        });
+            }
+        );
 
     }
 
 }
 
 
-/* ============================================================
-   35. APPLICATION INITIALIZATION
-   ============================================================ */
+/* ================================================================
+   37. SERVICE WORKER
+   ================================================================ */
 
-function initializeChatAUR() {
+async function registerServiceWorker() {
 
-    initializeTheme();
+    if (!("serviceWorker" in navigator)) return;
 
-    initializeVoice();
+    if (
+        location.protocol !== "https:" &&
+        location.hostname !== "localhost"
+    ) {
 
-    initializeEvents();
+        return;
 
-    loadChats();
+    }
 
-    renderAttachments();
+    try {
 
-    updateSendButton();
+        await navigator.serviceWorker.register(
+            CONFIG.SERVICE_WORKER,
+            {
+                scope: "./"
+            }
+        );
 
-    setConnection(navigator.onLine);
+        console.info("ChatAUR service worker registered.");
 
-    console.info(
+    } catch (error) {
 
-        `${CONFIG.APP_NAME} v${CONFIG.VERSION} initialized successfully.`
+        console.warn(
+            "ChatAUR service worker registration failed:",
+            error
+        );
 
-    );
+    }
 
 }
 
 
+/* ================================================================
+   38. HEALTH CHECK
+   ================================================================ */
+
+async function checkAPIHealth() {
+
+    try {
+
+        const response = await fetch(
+            CONFIG.API_HEALTH,
+            {
+                method: "GET",
+                cache: "no-store"
+            }
+        );
+
+        if (!response.ok) {
+
+            setConnection(false);
+
+            return false;
+
+        }
+
+        const data = await response.json();
+
+        const online =
+            data.success &&
+            data.status === "ready";
+
+        setConnection(online);
+
+        return online;
+
+    } catch (error) {
+
+        console.warn("ChatAUR health check:", error);
+
+        setConnection(false);
+
+        return false;
+
+    }
+
+}
+
+
+/* ================================================================
+   39. APPLICATION INITIALIZATION
+   ================================================================ */
+
+function initializeChatAUR() {
+
+    if (State.initialized) return;
+
+    State.initialized = true;
+
+    try {
+
+        initializeTheme();
+
+        initializeVoice();
+
+        initializeEvents();
+
+        loadChats();
+
+        renderAttachments();
+
+        updateSendButton();
+
+        setConnection(navigator.onLine);
+
+        registerServiceWorker();
+
+        // Non-blocking health check.
+        checkAPIHealth();
+
+        console.info(
+
+            `${CONFIG.APP_NAME} v${CONFIG.VERSION} initialized successfully.`
+
+        );
+
+    } catch (error) {
+
+        console.error(
+            "ChatAUR initialization failed:",
+            error
+        );
+
+        notify(
+            "ChatAUR encountered an initialization error."
+        );
+
+    }
+
+}
+
+
+/* ================================================================
+   40. START APPLICATION
+   ================================================================ */
+
 if (document.readyState === "loading") {
 
     document.addEventListener(
-
         "DOMContentLoaded",
-
         initializeChatAUR,
-
         { once: true }
-
     );
 
 } else {
@@ -3020,8 +3582,48 @@ if (document.readyState === "loading") {
 }
 
 
-/* ============================================================
+/* ================================================================
    END OF CHATAUR PREMIUM FRONTEND ENGINE
+
    Developed by AUR Digital
-   Version 6.0.0
+   Version 7.0.0
+
+   ================================================================ */
+
+/* ============================================================
+   ChatAUR — SERVICE WORKER REGISTRATION
    ============================================================ */
+
+if ("serviceWorker" in navigator) {
+
+    window.addEventListener("load", async () => {
+
+        try {
+
+            const registration =
+                await navigator.serviceWorker.register(
+                    "./service-worker.js",
+                    {
+                        scope: "./"
+                    }
+                );
+
+            console.info(
+                "ChatAUR Service Worker registered:",
+                registration.scope
+            );
+
+            registration.update().catch(() => {});
+
+        } catch (error) {
+
+            console.error(
+                "ChatAUR Service Worker registration failed:",
+                error
+            );
+
+        }
+
+    });
+
+}
